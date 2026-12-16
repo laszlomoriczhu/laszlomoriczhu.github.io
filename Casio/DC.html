@@ -1335,11 +1335,13 @@ function act() {
   if (state !== 'playing' || timeExpired()) return;
   if (heldItem === 'sword' && ghosts[2] === station) {
     ghosts[2] = null;
+    heldItem = null;
+    swords++;
     const hit = { column: station, lit: false };
     strikeFlashes.add(hit);
     scheduleFlash(hit, 100);
     awardPoints(enemyPoints);
-    message = 'Találat! +' + enemyPoints + ' pont.';
+    message = 'Találat! +' + enemyPoints + ' pont. A kard visszakerült a bokorba.';
     beep('action');
     updateReadout();
     return;
