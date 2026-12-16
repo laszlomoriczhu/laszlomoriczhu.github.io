@@ -11,7 +11,7 @@ body { grid-template-columns: minmax(0, 1fr) }
 main { width: min(100%,850px) }
 .case {
   position: relative;
-  aspect-ratio: 591 / 427;
+  aspect-ratio: 591 / 411;
   container-type: inline-size;
   isolation: isolate;
   overflow: hidden;
@@ -22,10 +22,10 @@ main { width: min(100%,850px) }
 #case-artwork { position: absolute; inset: 0 0 auto; display: block; width: 100%; height: auto; pointer-events: none }
 .screen {
   position: absolute;
-  width: 44.67%;
-  left: 27.665%;
-  top: 19.44%;
-  height: 45.90%;
+  width: 58.156875%;
+  left: 20.9215625%;
+  top: 13.1%;
+  aspect-ratio: 264 / 196;
   border-radius: 3.8% / 5%;
   overflow: hidden;
   background: linear-gradient(145deg,#c8d4a0,#a8b88b 70%);
@@ -35,13 +35,13 @@ main { width: min(100%,850px) }
 .screen.off #lcd { visibility: hidden }
 #lcd:focus { outline: none }
 
-/* Button bounds are measured in pixels on the 591 × 427 faceplate. */
+/* Button bounds are measured in pixels on the 591 × 411 visible faceplate. */
 .control {
   position: absolute;
   left: calc(var(--x) * 100% / 591);
-  top: calc(var(--y) * 100% / 427);
+  top: calc(var(--y) * 100% / 411);
   width: calc(var(--w) * 100% / 591);
-  height: calc(var(--h) * 100% / 427);
+  height: calc(var(--h) * 100% / 411);
   border: 0;
   padding: 0;
   border-radius: 1cqw;
@@ -54,9 +54,10 @@ main { width: min(100%,850px) }
 #left { --x:16; --y:278; --w:73; --h:44 }
 #right { --x:511; --y:280; --w:69; --h:42 }
 #action { --x:511; --y:204; --w:70; --h:42 }
-#off { --x:193; --y:362; --w:44; --h:35 }
-#sound { --x:271; --y:361; --w:44; --h:35 }
-#start { --x:347; --y:360; --w:43; --h:33 }
+#off { --x:150; --y:349; --w:44; --h:35 }
+#sound { --x:228; --y:348; --w:44; --h:35 }
+#pause { --x:397; --y:348; --w:44; --h:35 }
+#start { --x:304; --y:347; --w:43; --h:33 }
 .control::before { content: ""; position: absolute; inset: -1.45cqw }
 .control:focus-visible { outline: 2px solid white; outline-offset: 3px }
 .control:enabled:active { background: #48240044; box-shadow: inset 0 3px 6px #46230099 }
@@ -98,16 +99,16 @@ main { width: min(100%,850px) }
   #art-brand, #art-model { top:92%; transform:translate(-50%,-50%); height:auto }
   #art-brand { left:11%; width:min(15%,30cqh) }
   #art-model { left:89%; width:min(11%,20cqh) }
-  #art-left { left:0; width:min(21%, 32cqh); height:60% }
-  #art-right { right:0; width:min(21%, 32cqh); height:39% }
-  #art-title { left:50%; transform:translateX(-50%); height:13%; width:min(56%, 97cqh) }
+  #art-left { left:0; width:min(18.5%, 32cqh); height:60% }
+  #art-right { right:0; width:min(18.5%, 32cqh); height:39% }
+  #art-title { left:50%; transform:translateX(-50%); height:11%; width:min(56%, 83cqh) }
   .screen {
-    left:50%; top:48%; transform:translate(-50%,-50%);
-    width:min(55%, 83cqh); height:auto; aspect-ratio:264 / 196;
-    box-shadow:0 0 0 3px #074778, 0 0 0 7px #126eb1, 0 1px 0 8px #3586bc, 0 -2px 3px 8px #074c85;
+    left:50%; top:47.3%; transform:translate(-50%,-50%);
+    width:min(60.6375%, 91.5075cqh); height:auto; aspect-ratio:264 / 196;
+    box-shadow:0 0 0 3px #074778, 0 0 0 1.25cqh #126eb1, 0 1px 0 1.5cqh #3586bc, 0 -1px 2px 1.5cqh #074c85;
   }
   .control {
-    transform:translate(-50%,-50%); width:min(17%,32cqh); height:clamp(44px,15cqh,84px);
+    transform:translate(-50%,-50%); width:min(15%,32cqh); height:clamp(44px,15cqh,84px);
     background:linear-gradient(110deg,#edb638,#ffe581 70%,#ffda56);
     border-radius:clamp(6px,2cqh,12px); color:#402c06;
     font:900 clamp(14px,4cqh,24px)/1 system-ui;
@@ -119,16 +120,18 @@ main { width: min(100%,850px) }
   .control:enabled:active, .control.pressed {
     background:#eeb83b; box-shadow:inset 2px 3px 5px #995d18,0 0 0 3px #04385d;
   }
-  #left { left:11%; top:76% }
-  #right { left:89%; top:76% }
-  #action { left:89%; top:51% }
+  #left { left:10%; top:76% }
+  #right { left:90%; top:76% }
+  #action { left:90%; top:51% }
   #left::after { content:'◀  LEFT' }
   #right::after { content:'RIGHT  ▶' }
   #action::after { content:'ACTION' }
-  #sound, #off, #start { top:90%; height:clamp(29px,10cqh,54px); width:min(12%,22cqh); font-size:clamp(11px,3.2cqh,18px) }
-  #off { left:35% }
-  #sound { left:50% }
-  #start { left:65%; width:min(14%,26cqh); box-shadow:inset 2px 2px 4px #b27729,0 0 0 5px #04385d }
+  #sound, #off, #start, #pause { top:90%; height:clamp(29px,10cqh,54px); width:min(12%,22cqh); font-size:clamp(11px,3.2cqh,18px) }
+  #off { left:29%; width:min(10%,19cqh) }
+  #sound { left:41%; width:min(10%,19cqh) }
+  #pause { left:71% }
+  #pause::after { content:"PAUSE" }
+  #start { left:56%; width:min(14%,26cqh); box-shadow:inset 2px 2px 4px #b27729,0 0 0 5px #04385d }
   #off::after { content:'OFF' }
   #start::after { content:'START/ON' }
   #sound #sound-label { visibility:visible; font-size:clamp(14px,4.2cqh,23px) }
@@ -154,6 +157,7 @@ main { width: min(100%,850px) }
   <button class="control" id="off" aria-label="Kikapcsolás"></button>
   <button class="control" id="sound" aria-label="Hang bekapcsolva" aria-pressed="true"><span id="sound-label" aria-hidden="true">♫</span></button>
   <button class="control" id="start" aria-keyshortcuts="Enter" aria-label="Indítás"><kbd>Enter</kbd></button>
+  <button class="control" id="pause" aria-label="Szünet" aria-keyshortcuts="P" aria-pressed="false"><kbd>P</kbd></button>
 </section>
 <span id="status" role="status">Kikapcsolva</span>
 </main>
@@ -228,6 +232,20 @@ function renderCase() {
   // Continue the blue plastic across the unused recessed control and its label.
   surface.fillStyle = '#1068ab';
   surface.fillRect(423, 326, 50, 76);
+  // Clear the old bezel edge beyond the enlarged LCD corners.
+  surface.fillRect(445, 55, 11, 249);
+  surface.save();
+  surface.drawImage(caseCanvas, 256, 355, 67, 51, 425, 355, 67, 51);
+  surface.fillStyle = '#fff';
+  surface.textAlign = 'center';
+  surface.font = 'bold 18px Arial, sans-serif';
+  surface.fillText('PAUSE', 462, 351, 58);
+  surface.restore();
+  // Move the entire printed control strip together with its hit targets.
+  const strip = surface.getImageData(171, 327, 323, 81);
+  surface.fillRect(171, 327, 323, 81);
+  surface.putImageData(strip, 128, 314);
+  surface.putImageData(output, 0, 0, 125, 388, 24, 30);
   // Reuse the printed case around the enlarged landscape LCD.
   for (const [id, x, w, h, y = 0] of [['art-left',0,134,275],['art-title',109,369,49],['art-right',459,132,185],['art-brand',21,129,28,386],['art-model',502,78,26,385]]) {
     const art = document.getElementById(id);
@@ -235,6 +253,27 @@ function renderCase() {
     art.height = h;
     art.getContext('2d').drawImage(caseCanvas, x, y, w, h, 0, 0, w, h);
   }
+
+  // Keep a narrow blue margin between the wider glass and the side prints.
+  for (let y = 50; y < 265; y++) {
+    const inset = Math.min(1, (y - 50) / 5, (265 - y) / 28);
+    const leftInset = 19 * Math.max(0, Math.min(inset, (y - 60) / 22));
+    surface.drawImage(caseCanvas, 0, y, 138, 1, 0, y, 138 - leftInset, 1);
+    surface.fillRect(138 - leftInset, y, leftInset, 1);
+    if (y < 218) {
+      const shift = 15 * Math.min(inset, (218 - y) / 24);
+      surface.drawImage(caseCanvas, 456, y, 35, 1, 456 + shift, y, 35 - shift, 1);
+      surface.fillRect(456, y, shift, 1);
+    }
+  }
+  surface.putImageData(output, 0, 0, 21, 386, 129, 28);
+  // Move the original lettering under the two outer controls.
+  const brand = surface.getImageData(21, 386, 129, 28);
+  const model = surface.getImageData(502, 385, 78, 26);
+  surface.fillRect(15, 386, 136, 35);
+  surface.fillRect(498, 383, 87, 35);
+  surface.putImageData(brand, 3, 357);
+  surface.putImageData(model, 503, 360);
 }
 
 if (faceplate.complete && faceplate.naturalWidth) renderCase();
@@ -351,7 +390,7 @@ let swords = 0;
 let dragonHeads = 2;
 // The active phase is a jump before the second hit and a ground appearance afterwards.
 let dragonPhaseActive = false;
-let swordLodged = false;
+let strikePose = false;
 const placedPlanks = new Set();
 let message = 'Kikapcsolva';
 
@@ -451,7 +490,10 @@ function beep(name) {
 }
 
 function updateReadout() {
-  byId('status').textContent = message;
+  const paused = state === 'paused';
+  byId('pause').setAttribute('aria-pressed', paused);
+  byId('pause').setAttribute('aria-label', paused ? 'Folytatás' : 'Szünet');
+  byId('status').textContent = paused ? 'Szünet' : message;
   byId('start').setAttribute('aria-label', state !== 'off' ? 'Újrakezdés' : 'Indítás');
   byId('screen').classList.toggle('off', state === 'off');
   paint();
@@ -495,8 +537,9 @@ let resultTimer;
 let resultVisible = false;
 
 function reset(newState) {
+  remainingBeat = 0;
   clearInterval(resultTimer);
-  clearInterval(gameTimer);
+  clearTimeout(gameTimer);
   lives = initialLives;
   level = initialLevel;
   stage = initialStage;
@@ -519,7 +562,7 @@ function resetBoard() {
   swords = 0;
   dragonHeads = 2;
   dragonPhaseActive = false;
-  swordLodged = false;
+  strikePose = false;
   placedPlanks.clear();
 }
 
@@ -621,7 +664,7 @@ function showBonus() {
 }
 
 function celebrateRescue() {
-  clearInterval(gameTimer);
+  clearTimeout(gameTimer);
   state = 'won';
   beep('rescue');
   message = 'Kimentetted a királylányt! Teljesítve: ' + level + '-' + stage + '.';
@@ -822,18 +865,35 @@ function drawGhosts() {
   if (state === 'fallen' && ghostHit !== null && resultVisible) {
     drawGhost(ghostHit, 2);
   }
-  if (state !== 'playing') return;
+  if (state !== 'playing' && state !== 'paused') return;
   ghosts.forEach((column, row) => {
     if (column !== null) drawGhost(column, row);
   });
 }
 
-let gameTimer;
+let gameTimer, beatDeadline, remainingBeat = 0;
 
-function startGameCycle() {
-  clearInterval(gameTimer);
-  const interval = Math.round(2000 / (1.1 ** (level - 1)));
-  gameTimer = setInterval(advanceBeat, interval);
+function startGameCycle(delay = Math.round(2000 / (1.1 ** (level - 1)))) {
+  clearTimeout(gameTimer);
+  beatDeadline = performance.now() + delay;
+  gameTimer = setTimeout(() => {
+    if (state !== 'playing') return;
+    advanceBeat();
+    if (state === 'playing') startGameCycle();
+  }, delay);
+}
+
+function togglePause() {
+  if (state === 'playing') {
+    remainingBeat = Math.max(0, beatDeadline - performance.now());
+    clearTimeout(gameTimer);
+    silenceAudio();
+    state = 'paused';
+  } else if (state === 'paused') {
+    state = 'playing';
+    startGameCycle(remainingBeat);
+  } else return;
+  updateReadout();
 }
 
 function blinkResult(onComplete) {
@@ -860,10 +920,10 @@ function blinkResult(onComplete) {
 }
 
 function loseRound(reason) {
-  clearInterval(gameTimer);
+  clearTimeout(gameTimer);
   lives--;
   state = 'fallen';
-  swordLodged = false;
+  strikePose = false;
   message = lives ? reason + ' Hátralévő életek száma: ' + lives + '.' : 'GAME OVER – START/ON az új játékhoz.';
   beep(lives === 0 ? 'gameover' : 'fall');
   blinkResult(() => {
@@ -915,13 +975,14 @@ function move(direction) {
     loseRound('Túl korán ugrottál, a sárkány még lent ült.');
     return;
   }
+  if (destination === towerBalcony && strikePose) return;
   if (destination === towerBalcony && dragonHeads > 0) {
     message = 'A toronyhoz előbb le kell győznöd a sárkányt.';
     updateReadout();
     return;
   }
   station = destination;
-  swordLodged = false;
+  strikePose = false;
 
   if (nextStation.plank && !placedPlanks.has(station)) {
     loseRound('A lovag lezuhant.');
@@ -956,16 +1017,14 @@ function act() {
       heldItem = null;
       dragonHeads--;
       awardPoints();
+      strikePose = true;
       if (dragonHeads === 1) {
-        swordLodged = true;
         message = 'Ugorj vissza balra a leszállás előtt, majd hozd a második kardot!';
         beep('action');
       } else {
         dragonPhaseActive = false;
         startGameCycle();
-        station = bridgeEnd;
-        swordLodged = false;
-        message = 'A sárkány eltűnt. ' + bridgeHint();
+        message = 'Ugorj vissza balra a negyedik állásba!';
         beep('action');
       }
     } else {
@@ -1047,25 +1106,6 @@ knightPhoto.onload = () => {
 knightPhoto.src = "data:image/png;base64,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";
 
 
-
-let bushKnightSprite;
-const bushKnightPhoto = new Image();
-bushKnightPhoto.onload = () => {
-  const sprite = document.createElement('canvas');
-  sprite.width = 19;
-  sprite.height = 31;
-  const spriteContext = sprite.getContext('2d');
-  spriteContext.drawImage(bushKnightPhoto, 17, 14, 19, 31, 0, 0, 19, 31);
-  const pixels = spriteContext.getImageData(0, 0, sprite.width, sprite.height);
-  for (let offset = 0; offset < pixels.data.length; offset += 4) {
-    const darkness = Math.max(0, Math.min(1, (94 - pixels.data[offset + 1]) / 52));
-    pixels.data.set([35, 48, 34, Math.round(darkness * 255)], offset);
-  }
-  spriteContext.putImageData(pixels, 0, 0);
-  bushKnightSprite = sprite;
-  paint();
-};
-bushKnightPhoto.src = "data:image/png;base64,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";
 
 // Separate fixed LCD shapes for the raised pose and the two bush slots.
 const lodgedSword = new Path2D([
@@ -1231,8 +1271,8 @@ const rescuePhoto = new Image();
 let rescueSprite;
 rescuePhoto.onload = () => {
   const sprite = document.createElement('canvas');
-  sprite.width = 105;
-  sprite.height = 112;
+  sprite.width = 115;
+  sprite.height = 115;
   const surface = sprite.getContext('2d');
   surface.drawImage(rescuePhoto, 14, 7, 105, 112, 0, 0, 105, 112);
   const pixels = surface.getImageData(0, 0, sprite.width, sprite.height);
@@ -1241,6 +1281,17 @@ rescuePhoto.onload = () => {
     pixels.data.set([35, 48, 34, Math.round(255 * coverage)], i);
   }
   surface.putImageData(pixels, 0, 0);
+  // Complete the contours cropped at the right edge of the source photo.
+  surface.strokeStyle = ink;
+  surface.lineWidth = 5.3;
+  surface.lineCap = 'round';
+  surface.beginPath();
+  surface.moveTo(98, 15);
+  surface.bezierCurveTo(112, 31, 108, 48, 99, 64);
+  surface.moveTo(103, 91);
+  surface.quadraticCurveTo(106, 101, 106, 106);
+  surface.lineTo(99, 108);
+  surface.stroke();
   rescueSprite = sprite;
   if (state === 'won') paint();
 };
@@ -1336,7 +1387,7 @@ function paint() {
     return;
   }
   if (state === 'won') {
-    if (resultVisible && rescueSprite) ctx.drawImage(rescueSprite, 437, 98, 54, 33.6);
+    if (resultVisible && rescueSprite) ctx.drawImage(rescueSprite, 435, 98, 57, 34);
   } else if (state !== 'starting' && princessSprite) {
     // Lean outward from the sill, keeping the lower edge near the window.
     ctx.save();
@@ -1348,6 +1399,14 @@ function paint() {
   drawReadout(startupDisplay || lcdNumber(score));
   if (state === 'starting') return;
   drawMisses();
+  if (state === 'paused') {
+    ctx.save();
+    ctx.fillStyle = ink;
+    ctx.font = 'bold 16px Arial, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('PAUSE', 420, 176);
+    ctx.restore();
+  }
   drawGhosts();
   if (state === 'fallen' && resultVisible && fallSprite) {
     ctx.drawImage(fallSprite, 123, 10, 104, 45);
@@ -1361,22 +1420,24 @@ function paint() {
   const hiddenDragon = dragonHeads === 0 && !dragonPhaseActive;
   drawCloudFigure(!aboveTower && !hiddenDragon);
   if (!hiddenDragon) drawDragon(aboveTower);
-  if (lowerMarker && (aboveTower || (hiddenDragon && state === 'playing'))) {
+  if (lowerMarker && (aboveTower || (hiddenDragon && (state === 'playing' || state === 'paused')))) {
     ctx.drawImage(lowerMarker, 12, 11, 16, 25, 297, 200, 19, 28);
   }
   if (state === 'fallen' || state === 'gameover' || state === 'won') return;
 
   const { x, floor = walkingLine } = stations[station];
-  if (station === bush && bushKnightSprite) {
-    // Match the other helmet's height above the floor, excluding the faint top row.
-    const height = 43.3;
-    const width = 26;
-    ctx.drawImage(bushKnightSprite, x - width / 2, floor - height, width, height);
-  } else if (knightSprite) {
-    ctx.drawImage(knightSprite, x - 22, floor - 54, 45, 56);
+  if (knightSprite) {
+    ctx.save();
+    if (station === bush) {
+      // Centre the visible figure after reversing the two pixels of source padding.
+      ctx.translate(x - 2, 0);
+      ctx.scale(-1, 1);
+    }
+    ctx.drawImage(knightSprite, (station === bush ? 0 : x) - 22, floor - 54, 45, 56);
+    ctx.restore();
   }
   if (heldItem === 'sword') drawRaisedSword(x, floor);
-  if (swordLodged) {
+  if (strikePose && dragonHeads > 0) {
     ctx.save();
     ctx.translate(x, floor);
     ctx.fillStyle = ink;
@@ -1388,6 +1449,7 @@ function paint() {
 
 byId('off').onclick = () => reset('off');
 byId('start').onclick = startGame;
+byId('pause').onclick = togglePause;
 // Touch acts on contact, once per finger. Keep native clicks for mouse and keyboard.
 for (const [id, command] of [['left', () => move(-1)], ['right', () => move(1)], ['action', act]]) {
   const button = byId(id);
@@ -1417,7 +1479,7 @@ byId('sound').onclick = () => {
   } catch {
     // The setting still applies for this session.
   }
-  if (state !== 'starting') beep('action');
+  if (state !== 'starting' && state !== 'paused') beep('action');
 };
 
 document.addEventListener('keydown', event => {
@@ -1426,7 +1488,7 @@ document.addEventListener('keydown', event => {
     if (event.code === 'Enter') return;
     if (event.target.matches(':focus-visible')) return;
   }
-  const commands = { ArrowLeft: () => move(-1), ArrowRight: () => move(1),
+  const commands = { KeyP: togglePause, ArrowLeft: () => move(-1), ArrowRight: () => move(1),
     Space: act, Enter: startGame };
   const command = commands[event.code];
   if (!command) return;
