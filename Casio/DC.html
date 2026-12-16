@@ -388,19 +388,25 @@ const ctx = canvas.getContext('2d');
 const ink = '#293823';
 
 const walkingLine = 134;
-function bridgePlank(left, right) {
-  // Shrink around the top centre so the feet stay on the walking line.
-  const inset = (right - left) * 0.05;
-  const bottom = walkingLine + 9;
-  return [[left + inset, walkingLine], [right - inset, walkingLine],
-          [right - inset, bottom], [left + inset, bottom]];
+// Each plank has one fixed silhouette. Small splits stay below the walking line.
+function bridgePlank(left, right, edge) {
+  const x = left + (right - left) * 0.05;
+  const width = (right - left) * 0.9;
+  return [[x, walkingLine], [x + width, walkingLine],
+    ...edge.map(([u, depth]) => [x + u * width, walkingLine + depth])];
 }
 const stations = [
   { x: 68 },
   { x: 127 },
-  { x: 186, plank: bridgePlank(151, 225) },
-  { x: 255, plank: bridgePlank(225, 296) },
-  { x: 255 + extraSpan, plank: bridgePlank(296, 296 + extraSpan) },
+  { x: 186, plank: bridgePlank(151, 225, [
+    [1,6], [.96,9], [.38,9], [.31,8], [.02,9], [0,6], [.19,4], [0,4]
+  ]) },
+  { x: 255, plank: bridgePlank(225, 296, [
+    [.99,3], [.77,4], [1,6], [.99,9], [.52,8], [.47,6], [.44,8], [.05,9], [0,7]
+  ]) },
+  { x: 255 + extraSpan, plank: bridgePlank(296, 296 + extraSpan, [
+    [1,7], [.93,9], [.76,9], [.72,7], [.69,9], [.02,8], [0,5], [.27,3], [.01,3]
+  ]) },
   { x: 417 + extraSpan, floor: 74 },
   { x: castleX(452) + extraSpan, floor: 86 },
 ];
@@ -601,6 +607,7 @@ function reset(newState) {
 }
 
 function resetBoard() {
+  clearDrops();
   ghosts.fill(null);
   ghostHit = null;
   resultVisible = false;
@@ -712,6 +719,7 @@ function showBonus() {
 }
 
 function celebrateRescue() {
+  clearDrops();
   clearTimeout(gameTimer);
   state = 'won';
   beep('rescue');
@@ -757,6 +765,161 @@ function drawReadout(display, compact = false) {
 // One arrival per beat, so only one station can be lethal even before the bridge exists.
 // The bush creature descends through the same three phases that the ghosts climb.
 const ghosts = [null, null, null];
+// Each collectible has three independent, fixed LCD positions.
+function makeDrop(station, slots) {
+  return { station, slots, step: -1, rest: 0, timer: null, remaining: 0, until: 0, lit: false };
+}
+const heartDrop = makeDrop(startingPoint + 1, [
+  [185, 8, 0.62], [181, 24, 0.96], [177, 41, 1.32]
+]);
+const angelDrop = makeDrop(startingPoint + 2, [
+  [248, 9, 0.57], [245, 23, 0.81], [243, 40, 1.06]
+]);
+const shieldDrop = makeDrop(startingPoint, [
+  [131, 8, 0.60], [128, 22, 0.84], [125, 40, 1.12]
+]);
+const sandDrop = makeDrop(bridgeEnd, [
+  [307, 8, 0.60], [310, 22, 0.84], [318, 40, 1.12]
+]);
+const drops = [heartDrop, angelDrop, shieldDrop, sandDrop];
+let shieldActive = false, slowBeats = 0;
+
+// The two status indicators are separate electrodes beside the score.
+const shieldShape = new Path2D('M0 -8 Q4 -5 9 -6 L8 1 Q7 6 0 9 Q-7 6 -8 1 L-9 -6 Q-4 -5 0 -8 Z M-1 -4 H1 V-1 H5 V1 H1 V5 H-1 V1 H-5 V-1 H-1 Z');
+const sandShape = new Path2D('M-8 -8 H8 V-6 H6 Q6 -2 2 0 Q6 2 6 6 H8 V8 H-8 V6 H-6 Q-6 2 -2 0 Q-6 -2 -6 -6 H-8 Z M-4 -6 H4 L3 -4 H-3 Z M0 1 Q4 3 4 6 L0 4 L-4 6 Q-4 3 0 1 Z');
+let shieldBlinks = 0, sandVisible = true, effectTimer, effectDeadline, effectDelay;
+function effectsBlinking() {
+  return shieldBlinks > 0 || (slowBeats > 0 && slowBeats <= 2);
+}
+function blinkEffects(delay = 160) {
+  clearTimeout(effectTimer);
+  if (!effectsBlinking()) return;
+  effectDeadline = performance.now() + delay;
+  effectTimer = setTimeout(() => {
+    if (state !== 'playing') return;
+    if (shieldBlinks) shieldBlinks--;
+    if (slowBeats > 0 && slowBeats <= 2) sandVisible = !sandVisible;
+    paint();
+    blinkEffects();
+  }, delay);
+}
+function drawEffects() {
+  if (state !== 'playing' && state !== 'paused') return;
+  ctx.save();
+  ctx.fillStyle = ink;
+  ctx.translate(extraSpan + 332, 188);
+  if (shieldActive || shieldBlinks % 2) ctx.fill(shieldShape, 'evenodd');
+  ctx.translate(0, 22);
+  if (slowBeats && sandVisible) ctx.fill(sandShape, 'evenodd');
+  ctx.restore();
+}
+let clearedGhosts = [];
+
+function clearDrops() {
+  clearTimeout(effectTimer);
+  shieldActive = false;
+  slowBeats = shieldBlinks = 0;
+  sandVisible = true;
+  for (const drop of drops) {
+    clearTimeout(drop.timer);
+    drop.step = -1;
+    drop.rest = drop.remaining = 0;
+    drop.lit = false;
+  }
+  clearedGhosts = [];
+}
+
+function advanceDrops() {
+  for (const drop of drops) {
+    if (drop.step >= 0) {
+      if (++drop.step === drop.slots.length) {
+        drop.step = -1;
+        drop.rest = 5;
+      }
+    } else if (drop.rest > 0) {
+      drop.rest--;
+    } else if (drop === shieldDrop && (shieldActive || shieldBlinks)) {
+      continue;
+    } else if (drop === sandDrop && slowBeats) {
+      continue;
+    } else if (!drop.remaining && (!stations[drop.station].plank || placedPlanks.has(drop.station)) &&
+               ghosts[0] !== drop.station && Math.random() < 0.08) {
+      drop.step = 0;
+    }
+  }
+}
+
+function scheduleFlash(drop, ms) {
+  drop.remaining = ms;
+  drop.until = performance.now() + ms;
+  drop.timer = setTimeout(() => {
+    drop.lit = !drop.lit;
+    if (drop.lit) scheduleFlash(drop, 160);
+    else {
+      drop.remaining = 0;
+      if (drop === angelDrop) clearedGhosts = [];
+    }
+    paint();
+  }, ms);
+}
+
+function collectDrop(drop) {
+  drop.step = -1;
+  drop.rest = 5;
+  if (drop === shieldDrop) {
+    shieldActive = true;
+    message = 'A pajzs egy szellem vagy a villás démon ellen véd.';
+  } else if (drop === sandDrop) {
+    slowBeats = 5;
+    sandVisible = true;
+    startGameCycle();
+    message = 'Homokóra: öt ütemig félsebesség.';
+  } else if (drop === angelDrop) {
+    // The old segments blink once, but are harmless from the moment of collection.
+    clearedGhosts = ghosts.slice();
+    ghosts.fill(null);
+    awardPoints();
+    message = 'Angyalka! Az összes szellem és a villás démon eltűnt. +' + actionPoints() + ' pont.';
+  } else if (lives < initialLives) {
+    lives++;
+    message = 'Visszakaptál egy életet.';
+  } else {
+    awardPoints();
+    message = 'Szív felvéve. +' + actionPoints() + ' pont.';
+  }
+  beep('action');
+  scheduleFlash(drop, 100);
+  updateReadout();
+}
+
+// Halo, outstretched wings and a bell-shaped robe.
+const angelShape = new Path2D([
+  'M-6 -7 Q0 -11 6 -7 Q0 -3 -6 -7 Z M-2 -7 Q0 -8 2 -7 Q0 -6 -2 -7 Z',
+  'M-4 -2 A4 3.2 0 1 1 4 -2 A4 3.2 0 1 1 -4 -2',
+  'M-3 0 L-6 7 Q0 9 6 7 L3 0 Z M0 2 L2 6 H-2 Z',
+  'M-5 0 Q-10 -5 -16 -4 Q-14 -1 -11 0 L-14 0 Q-12 3 -9 3 L-11 4 L-7 5 Z',
+  'M5 0 Q10 -5 16 -4 Q14 -1 11 0 L14 0 Q12 3 9 3 L11 4 L7 5 Z'
+].join(' '));
+function drawDrops() {
+  if (state !== 'playing' && state !== 'paused') return;
+  for (const drop of drops) {
+    const slot = drop.slots[drop.lit ? 2 : drop.step];
+    if (!slot) continue;
+    const [x,y,size] = slot;
+    ctx.save();
+    ctx.translate(x,y);
+    ctx.scale(size,size);
+    ctx.fillStyle = ink;
+    if (drop === heartDrop) {
+      ctx.translate(-9,-7);
+      ctx.fill(lifeHeart);
+    } else {
+      const shape = drop === shieldDrop ? shieldShape : drop === sandDrop ? sandShape : angelShape;
+      ctx.fill(shape, 'evenodd');
+    }
+    ctx.restore();
+  }
+}
 // The visible knight is centred 2 LCD units left of the padded sprite anchor.
 const secondStationCenter = stations[startingPoint].x - 2;
 const ghostRows = [
@@ -769,11 +932,20 @@ let ghostHit = null;
 function advanceGhosts() {
   const departing = ghosts[2];
   if (departing !== null && station === departing) {
-    ghostHit = departing;
-    loseRound(departing === bush ? 'A villás lény elkapta a lovagot.' : 'A szellem elkapta a lovagot.');
-    return false;
+    if (shieldActive) {
+      shieldActive = false;
+      shieldBlinks = 4;
+      blinkEffects();
+      message = 'A pajzs felfogta a találatot.';
+    } else {
+      ghostHit = departing;
+      loseRound(departing === bush ? 'A villás lény elkapta a lovagot.' : 'A szellem elkapta a lovagot.');
+      return false;
+    }
   }
 
+  advanceDrops();
+  if (angelDrop.remaining) return true;
   ghosts[2] = ghosts[1];
   ghosts[1] = ghosts[0];
   ghosts[0] = null;
@@ -787,7 +959,9 @@ function advanceGhosts() {
     if (!placedPlanks.has(bridgeEnd) || (dragonHeads > 0) === dragonPhaseActive) {
       columns.push(bridgeEnd);
     }
-    ghosts[0] = columns[Math.floor(Math.random() * columns.length)];
+    const available = columns.filter(col => !drops.some(drop =>
+      drop.station === col && (drop.step >= 0 || drop.remaining)));
+    if (available.length) ghosts[0] = available[Math.floor(Math.random() * available.length)];
   }
   return true;
 }
@@ -951,14 +1125,18 @@ function drawGhosts() {
     drawGhost(ghostHit, 2);
   }
   if (state !== 'playing' && state !== 'paused') return;
-  ghosts.forEach((column, row) => {
+  const visibleGhosts = angelDrop.lit ? clearedGhosts : ghosts;
+  visibleGhosts.forEach((column, row) => {
     if (column !== null) drawGhost(column, row);
   });
 }
 
 let gameTimer, beatDeadline, remainingBeat = 0;
 
-function startGameCycle(delay = Math.round(2000 / (1.1 ** (difficultyLevel() - 1)))) {
+function beatDuration() {
+  return Math.round(2000 / (1.1 ** (difficultyLevel() - 1))) * (slowBeats ? 2 : 1);
+}
+function startGameCycle(delay = beatDuration()) {
   clearTimeout(gameTimer);
   beatDeadline = performance.now() + delay;
   gameTimer = setTimeout(() => {
@@ -973,9 +1151,18 @@ function togglePause() {
     remainingBeat = Math.max(0, beatDeadline - performance.now());
     clearTimeout(gameTimer);
     silenceAudio();
+    clearTimeout(effectTimer);
+    effectDelay = Math.max(1, effectDeadline - performance.now());
+    for (const drop of drops) {
+      if (!drop.remaining) continue;
+      clearTimeout(drop.timer);
+      drop.remaining = Math.max(1, drop.until - performance.now());
+    }
     state = 'paused';
   } else if (state === 'paused') {
     state = 'playing';
+    for (const drop of drops) if (drop.remaining) scheduleFlash(drop, drop.remaining);
+    if (effectsBlinking()) blinkEffects(effectDelay);
     startGameCycle(remainingBeat);
   } else return;
   updateReadout();
@@ -1005,6 +1192,7 @@ function blinkResult(onComplete) {
 }
 
 function loseRound(reason) {
+  clearDrops();
   clearTimeout(gameTimer);
   lives--;
   state = 'fallen';
@@ -1034,6 +1222,11 @@ function advanceBeat() {
   // One pulse per dragon phase, shared by all ghost movements on this beat.
   beep('action');
   if (!advanceGhosts()) return;
+  if (slowBeats > 0) {
+    slowBeats--;
+    if (slowBeats === 2) blinkEffects(Math.min(240, beatDuration() / 2));
+    if (!slowBeats) sandVisible = true;
+  }
   dragonPhaseActive = !dragonPhaseActive;
   if (station === dragonLedge && dragonHeads === 0 && dragonPhaseActive) {
     loseRound('A sárkány visszatért az ugrás közben.');
@@ -1097,6 +1290,8 @@ function move(direction) {
 
 function act() {
   if (state !== 'playing') return;
+  const pickup = drops.find(drop => drop.station === station && drop.step === 2);
+  if (pickup) return collectDrop(pickup);
   if (station === dragonLedge && dragonHeads > 0 && dragonPhaseActive) {
     if (heldItem === 'sword') {
       heldItem = null;
@@ -1345,6 +1540,11 @@ function drawDragon(aboveTower) {
   }
 }
 
+// Two fixed hand positions share the sleeve, timed by the existing game beat.
+const princessHands = [
+  new Path2D('M440 84 L435 84 L432 82 L431 84 L433 87 L440 87 Z'),
+  new Path2D('M441 83 L437 78 L437 74 L435 73 L434 76 L432 75 L433 79 L438 82 Z')
+];
 const princessPhoto = new Image();
 let princessSprite;
 princessPhoto.onload = () => {
@@ -1446,21 +1646,19 @@ fallPhoto.onload = () => {
 };
 fallPhoto.src = "data:image/png;base64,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";
 
-function drawMisses() {
+// Each life is one independently switched LCD segment.
+const lifeHeart = new Path2D('M9 14 C7 12 0 8 0 4 Q0 0 4 0 Q7 0 9 2.5 Q11 0 14 0 Q18 0 18 4 C18 8 11 12 9 14 Z');
+function drawLives() {
   ctx.save();
   ctx.translate(extraSpan, 0);
-  ctx.strokeStyle = ink;
   ctx.fillStyle = ink;
-  ctx.lineWidth = 2.4;
-  for (let i = 0; i < initialLives - lives; i++) {
-    const x = 349 + i * 23;
-    ctx.strokeRect(x, 142, 19, 13);
-    ctx.beginPath();
-    ctx.moveTo(x + 4, 145);
-    ctx.lineTo(x + 15, 152);
-    ctx.moveTo(x + 15, 145);
-    ctx.lineTo(x + 4, 152);
-    ctx.stroke();
+  // lives has already decreased. Flash only the lost slot with the upper burst.
+  const visible = lives + (state === 'fallen' && resultVisible ? 1 : 0);
+  for (let i = 0; i < visible; i++) {
+    ctx.save();
+    ctx.translate(349 + i * 23, 142);
+    ctx.fill(lifeHeart);
+    ctx.restore();
   }
   if (lives === 0) {
     ctx.font = 'bold 14px Arial, sans-serif';
@@ -1523,10 +1721,15 @@ function paint() {
     ctx.rotate(-0.27);
     ctx.drawImage(princessSprite, -24, -23, 32, 25);
     ctx.restore();
+    ctx.save();
+    ctx.translate(extraSpan, 0);
+    ctx.fillStyle = ink;
+    ctx.fill(princessHands[dragonPhaseActive ? 1 : 0]);
+    ctx.restore();
   }
   drawReadout(startupDisplay || lcdNumber(score));
   if (state === 'starting') return;
-  drawMisses();
+  drawLives();
   if (state === 'paused') {
     ctx.save();
     ctx.fillStyle = ink;
@@ -1536,8 +1739,10 @@ function paint() {
     ctx.restore();
   }
   drawGhosts();
+  drawDrops();
+  drawEffects();
   if (state === 'fallen' && resultVisible && fallSprite) {
-    ctx.drawImage(fallSprite, 123, 10, 104, 45);
+    ctx.drawImage(fallSprite, 60, 9, 53, 33);
   }
 
   // Each stocked item is a separate, fixed LCD shape.
