@@ -496,6 +496,7 @@ const gameOverNotes = [23, 25, 23, 28, 25, 31, 28, 28].map((divider, i) => ({
 // Short single-channel pickup signals. Times are counts of a 64 Hz clock.
 // Each row holds the onset, width and quartz divider for one piezo burst.
 const pickupSignals = {
+  ready: [[0, 2, 10], [5, 2, 10]],
   shield: [[0, 8, 24]],
   heart: [[0, 3, 12], [6, 5, 12]],
   angel: [[0, 2, 8], [4, 2, 8], [8, 2, 8]],
@@ -559,6 +560,7 @@ function updateReadout() {
 }
 
 let score = 0;
+let stageSeconds = 0;
 const recordKey = 'dragonCastle.highScore';
 let highScore = 0;
 try {
@@ -581,11 +583,13 @@ function difficultyLevel() {
   return level + 4;
 }
 
-function actionPoints() {
-  return 100 + (level - 1) * 10;
+// Count the current partial second just like the remaining LCD segment.
+function secondsLeft() {
+  const ms = state === 'paused' ? roundRemaining : roundDeadline - performance.now();
+  return Math.max(0, Math.min(roundLimit / 1000, Math.ceil(ms / 1000)));
 }
 
-function awardPoints(points = actionPoints()) {
+function awardPoints(points) {
   score += points;
   if (score <= highScore) return;
   highScore = score;
@@ -612,6 +616,7 @@ function reset(newState) {
   level = initialLevel;
   stage = initialStage;
   score = 0;
+  stageSeconds = 0;
   stopStartup();
   state = newState;
   if (state === 'starting') startupDisplay = '---';
@@ -735,9 +740,9 @@ function runRoundClock(ms) {
   refreshClock();
 }
 function drawTimeBar() {
-  if (state !== 'playing' && state !== 'paused') return;
+  if (state !== 'playing' && state !== 'paused' && state !== 'won') return;
   const left = state === 'paused' ? roundRemaining : roundDeadline - performance.now();
-  const bars = Math.min(30, Math.ceil(left / 1000));
+  const bars = state === 'won' ? stageSeconds : secondsLeft();
   if (state === 'playing' && left <= 5000 && Math.ceil(left / 250) % 2) return;
   ctx.fillStyle = ink;
   for (let i = 0; i < bars; i++) {
@@ -759,7 +764,7 @@ function showStage() {
 }
 
 function showBonus() {
-  const bonus = lives === initialLives ? 3 * actionPoints() : 0;
+  const bonus = lives === initialLives ? 30 * level : 0;
   if (bonus) awardPoints(bonus);
   lives = initialLives;
   showNumber('bonus', lcdNumber(bonus), () => {
@@ -770,6 +775,8 @@ function showBonus() {
 }
 
 function celebrateRescue() {
+  stageSeconds = secondsLeft();
+  awardPoints(stageSeconds * level);
   stopRoundClock();
   clearDrops();
   clearTimeout(gameTimer);
@@ -828,7 +835,7 @@ const angelDrop = makeDrop('angel', startingPoint + 2, [
   [243, 9, 0.57], [263, 23, 0.81], [243, 40, 1.06]
 ]);
 const shieldDrop = makeDrop('shield', startingPoint, [
-  [121, 8, 0.60], [137, 22, 0.84], [125, 40, 1.12]
+  [121, 8, 0.60], [137, 22, 0.84], [130, 40, 1.12]
 ]);
 const drops = [heartDrop, angelDrop, shieldDrop];
 let shieldActive = false;
@@ -857,9 +864,9 @@ function drawShieldIndicator() {
 }
 let clearedGhosts = [];
 const enemyPoints = 10;
-const strikeFlashes = new Set();
 
 function clearDrops() {
+  clearInterval(starTimer);
   clearTimeout(effectTimer);
   shieldActive = false;
   shieldBlinks = 0;
@@ -870,8 +877,6 @@ function clearDrops() {
     drop.lit = false;
   }
   clearedGhosts = [];
-  for (const hit of strikeFlashes) clearTimeout(hit.timer);
-  strikeFlashes.clear();
 }
 
 function advanceDrops() {
@@ -903,7 +908,6 @@ function scheduleFlash(drop, ms) {
     else {
       drop.remaining = 0;
       if (drop === angelDrop) clearedGhosts = [];
-      strikeFlashes.delete(drop);
     }
     paint();
   }, ms);
@@ -927,6 +931,7 @@ function collectDrop(drop) {
     lives++;
     message = 'Visszakaptál egy életet.';
   }
+  if (!drops.some(item => item.step === 2)) clearInterval(starTimer);
   beep(drop.signal);
   scheduleFlash(drop, 100);
   updateReadout();
@@ -940,6 +945,19 @@ const angelShape = new Path2D([
   'M-5 0 Q-10 -5 -16 -4 Q-14 -1 -11 0 L-14 0 Q-12 3 -9 3 L-11 4 L-7 5 Z',
   'M5 0 Q10 -5 16 -4 Q14 -1 11 0 L14 0 Q12 3 9 3 L11 4 L7 5 Z'
 ].join(' '));
+// Two fixed star segments per slot, alternating on the same LCD clock.
+const starShape = new Path2D('M0 -4.5 L1.5 -1.3 L5 0 L1.5 1.3 L0 4.5 L-1.5 1.3 L-5 0 L-1.5 -1.3 Z');
+const shieldOutline = new Path2D('M0 -8 Q4 -5 9 -6 L8 1 Q7 6 0 9 Q-7 6 -8 1 L-9 -6 Q-4 -5 0 -8 Z');
+const angelOutline = new Path2D('M-3 -7 H3 M-4 -2 A4 3 0 1 1 4 -2 A4 3 0 1 1 -4 -2 M-3 1 L-6 7 H6 L3 1 M-4 0 L-15 -4 Q-13 3 -6 4 M4 0 L15 -4 Q13 3 6 4');
+let starTimer, starRight = false;
+function startStars() {
+  clearInterval(starTimer);
+  starTimer = setInterval(() => {
+    starRight = !starRight;
+    paint();
+  }, Math.max(50, Math.min(160, Math.floor(beatDuration() / 4))));
+}
+
 function drawDrops() {
   if (state !== 'playing' && state !== 'paused') return;
   for (const drop of drops) {
@@ -948,13 +966,22 @@ function drawDrops() {
     const [x,y,size] = slot;
     ctx.save();
     ctx.translate(x,y);
+    ctx.strokeStyle = ctx.fillStyle = ink;
+    if (drop.step === 2) {
+      ctx.save();
+      const gap = drop === angelDrop ? 24 : drop === shieldDrop ? 17 : 18;
+      ctx.translate(starRight ? gap : -gap, starRight ? -2 : 2);
+      ctx.fill(starShape);
+      ctx.restore();
+    }
     ctx.scale(size,size);
-    ctx.fillStyle = ink;
-    if (drop === heartDrop) {
-      ctx.translate(-9,-7);
-      ctx.fill(lifeHeart);
+    if (drop === heartDrop) ctx.translate(-9,-7);
+    if (drop.step === 0) {
+      ctx.lineWidth = 2.5;
+      ctx.lineJoin = ctx.lineCap = 'round';
+      ctx.stroke(drop === heartDrop ? lifeHeart : drop === shieldDrop ? shieldOutline : angelOutline);
     } else {
-      const shape = drop === shieldDrop ? shieldShape : angelShape;
+      const shape = drop === heartDrop ? lifeHeart : drop === shieldDrop ? shieldShape : angelShape;
       ctx.fill(shape, 'evenodd');
     }
     ctx.restore();
@@ -1165,9 +1192,6 @@ function drawGhosts() {
     drawGhost(ghostHit, 2);
   }
   if (state !== 'playing' && state !== 'paused') return;
-  for (const hit of strikeFlashes) {
-    if (hit.lit && ghosts[2] !== hit.column) drawGhost(hit.column, 2);
-  }
   const visibleGhosts = angelDrop.lit ? clearedGhosts : ghosts;
   visibleGhosts.forEach((column, row) => {
     if (column !== null) drawGhost(column, row);
@@ -1176,8 +1200,9 @@ function drawGhosts() {
 
 let gameTimer, beatDeadline, remainingBeat = 0;
 
+const firstBeatMs = 2000 / (1.1 ** 4); // Preserve the original level-five starting tempo.
 function beatDuration() {
-  return Math.round(2000 / (1.1 ** (difficultyLevel() - 1)));
+  return Math.round(firstBeatMs / (1.15 ** (level - 1)));
 }
 function startGameCycle(delay = beatDuration()) {
   clearTimeout(gameTimer);
@@ -1198,8 +1223,9 @@ function togglePause() {
     clearTimeout(gameTimer);
     silenceAudio();
     clearTimeout(effectTimer);
+    clearInterval(starTimer);
     effectDelay = Math.max(1, effectDeadline - performance.now());
-    for (const drop of [...drops, ...strikeFlashes]) {
+    for (const drop of drops) {
       if (!drop.remaining) continue;
       clearTimeout(drop.timer);
       drop.remaining = Math.max(1, drop.until - performance.now());
@@ -1207,8 +1233,9 @@ function togglePause() {
     state = 'paused';
   } else if (state === 'paused') {
     state = 'playing';
-    for (const drop of [...drops, ...strikeFlashes]) if (drop.remaining) scheduleFlash(drop, drop.remaining);
+    for (const drop of drops) if (drop.remaining) scheduleFlash(drop, drop.remaining);
     if (shieldBlinks) blinkShield(effectDelay);
+    if (drops.some(drop => drop.step === 2)) startStars();
     runRoundClock(roundRemaining);
     startGameCycle(remainingBeat);
   } else return;
@@ -1267,9 +1294,17 @@ function bridgeHint() {
 
 function advanceBeat() {
   if (state !== 'playing' || timeExpired()) return;
-  // One pulse per dragon phase, shared by all ghost movements on this beat.
-  beep('action');
+  // Substitute one double signal for the movement tick, even for simultaneous gifts.
+  const ready = drops.some(drop => drop.step === 1);
+  const fatalHit = ghosts[2] === station && !shieldActive;
+  const dragonHit = station === dragonLedge && (dragonHeads > 0) === dragonPhaseActive;
+  beep(ready && !fatalHit && !dragonHit ? 'ready' : 'action');
   if (!advanceGhosts()) return;
+  clearInterval(starTimer);
+  if (ready && !dragonHit) {
+    starRight = false;
+    startStars();
+  }
   dragonPhaseActive = !dragonPhaseActive;
   if (station === dragonLedge && dragonHeads === 0 && dragonPhaseActive) {
     loseRound('A sárkány visszatért az ugrás közben.');
@@ -1310,7 +1345,6 @@ function move(direction) {
     return;
   }
   if (station === towerBalcony) {
-    awardPoints();
     celebrateRescue();
     return;
   }
@@ -1333,26 +1367,13 @@ function move(direction) {
 
 function act() {
   if (state !== 'playing' || timeExpired()) return;
-  if (heldItem === 'sword' && ghosts[2] === station) {
-    ghosts[2] = null;
-    heldItem = null;
-    swords++;
-    const hit = { column: station, lit: false };
-    strikeFlashes.add(hit);
-    scheduleFlash(hit, 100);
-    awardPoints(enemyPoints);
-    message = 'Találat! +' + enemyPoints + ' pont. A kard visszakerült a bokorba.';
-    beep('action');
-    updateReadout();
-    return;
-  }
   const pickup = drops.find(drop => drop.station === station && drop.step === 2);
   if (pickup) return collectDrop(pickup);
   if (station === dragonLedge && dragonHeads > 0 && dragonPhaseActive) {
     if (heldItem === 'sword') {
       heldItem = null;
       dragonHeads--;
-      awardPoints();
+      awardPoints(secondsLeft() * level);
       strikePose = true;
       if (dragonHeads > 0) {
         const nextSword = dragonHeads === 2 ? 'második' : 'harmadik';
@@ -1799,7 +1820,7 @@ function paint() {
   drawDrops();
   drawShieldIndicator();
   if (state === 'fallen' && resultVisible && fallSprite) {
-    ctx.drawImage(fallSprite, 60, 9, 53, 33);
+    ctx.drawImage(fallSprite, 54, 9, 53, 33);
   }
 
   // Each stocked item is a separate, fixed LCD shape.
