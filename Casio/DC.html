@@ -2154,7 +2154,7 @@ const hunt = (() => {
       if(rows[2]?.col===player){
         hit={...rows[2],end:elapsed+210};
         rows[2]=null;
-        points+=level*10*(hit.royal?3:1);
+        points += level * 12 * (hit.royal ? 3 : 1);
         beep('action');
       }
     }
