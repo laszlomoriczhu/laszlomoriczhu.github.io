@@ -505,6 +505,12 @@ const pickupSignals = {
 function playEffect(name) {
   const origin = audio.currentTime + ((name === 'fall' || name === 'gameover') && (ghostHit !== null || station === dragonLedge) ? 0.055 : 0);
   const pulse = (...args) => piezo(origin, ...args);
+  if (name === 'pageClick') {
+    // A short, damped mechanical snap.
+    pulse(0, 960, 0.008, 0.004, 0.025, 0.001, 'square');
+    pulse(0.019, 2060, 0.006, 0.003, 0.015, 0.001);
+    return;
+  }
   if (pickupSignals[name]) {
     for (const [at, width, divider] of pickupSignals[name]) {
       pulse(at / 64, 32768 / divider, 0.0105, width / 64, 0.008, 0.001, 'square');
@@ -550,7 +556,7 @@ function beep(name) {
 }
 
 function updateReadout() {
-  const paused = state === 'paused';
+  const paused = state === 'paused' || state === 'huntPaused';
   byId('pause').setAttribute('aria-pressed', paused);
   byId('pause').setAttribute('aria-label', paused ? 'Folytatás' : 'Szünet');
   byId('status').textContent = paused ? 'Szünet' : message;
@@ -609,6 +615,7 @@ let resultTimer;
 let resultVisible = false;
 
 function reset(newState) {
+  hunt.reset();
   remainingBeat = 0;
   clearInterval(resultTimer);
   clearTimeout(gameTimer);
@@ -763,15 +770,18 @@ function showStage() {
   });
 }
 
+function nextLevel() {
+  level++;
+  stage = 1;
+  showStage();
+}
+
 function showBonus() {
-  const bonus = lives === initialLives ? 30 * level : 0;
+  const fullLives = lives === initialLives;
+  const bonus = fullLives ? 30 * level : 0;
   if (bonus) awardPoints(bonus);
   lives = initialLives;
-  showNumber('bonus', lcdNumber(bonus), () => {
-    level++;
-    stage = 1;
-    showStage();
-  });
+  showNumber('bonus', lcdNumber(bonus), fullLives ? hunt.start : nextLevel);
 }
 
 function celebrateRescue() {
@@ -1215,6 +1225,7 @@ function startGameCycle(delay = beatDuration()) {
 }
 
 function togglePause() {
+  if (state === 'hunt' || state === 'huntPaused') return hunt.pause();
   if (timeExpired()) return;
   if (state === 'playing') {
     roundRemaining = Math.max(1, roundDeadline - performance.now());
@@ -1319,6 +1330,7 @@ function advanceBeat() {
 }
 
 function move(direction) {
+  if (state === 'hunt') return hunt.input(direction);
   if (state !== 'playing' || timeExpired()) return;
   const destination = station + direction;
   const nextStation = stations[destination];
@@ -1366,6 +1378,7 @@ function move(direction) {
 }
 
 function act() {
+  if (state === 'hunt') return hunt.input(0);
   if (state !== 'playing' || timeExpired()) return;
   const pickup = drops.find(drop => drop.station === station && drop.step === 2);
   if (pickup) return collectDrop(pickup);
@@ -1778,6 +1791,7 @@ function drawCloudFigure(seated) {
 function paint() {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   if (state === 'off') return;
+  if (hunt.draw()) return;
   if (state !== 'starting') drawStageIndicator();
   if (state === 'bonus') {
     drawReadout(startupDisplay);
@@ -1855,6 +1869,318 @@ function paint() {
   if (heldItem === 'plank') drawCarriedPlank(x, floor);
 }
 
+// The hunt has its own printed plate and a separate set of fixed LCD segments.
+const hunt = (() => {
+  const columns = [95, 195, 295, 395, 495];
+  const plate = byId('printed-glass');
+  const paper = document.createElement('canvas');
+  const castle = document.createElement('canvas');
+  const duration = 10000;
+  let timer, frame, onSecondPage = false, impactVisible = false;
+  let rows, player, elapsed, origin, nextBeat, points, strike, hit, killed;
+  const screens = ['turning', 'hunt', 'huntPaused', 'huntResult'];
+
+  function printDungeon() {
+    paper.width = plate.width;
+    paper.height = plate.height;
+    const g = paper.getContext('2d');
+    const w = paper.width, h = paper.height;
+    // A separate stippled sheet behind the LCD.
+    const texture = g.createImageData(w,h);
+    const data = texture.data;
+    let seed = 113;
+    for (let i=0; i<data.length; i+=4) {
+      seed = (1664525 * seed + 1013904223) >>> 0;
+      const shade = 113 + (seed / 4294967296 - .5) * 13;
+      data[i] = shade - 5; data[i+1] = shade + 5; data[i+2] = shade - 12; data[i+3] = 255;
+    }
+    g.putImageData(texture,0,0);
+    g.scale(w/591,h/230);
+    g.lineJoin = g.lineCap = 'round';
+    const edge = '#303d30', stone = '#859075', pale = '#a1a78a';
+    function path(d,fill=null,width=1.6,color=edge) {
+      const shape = new Path2D(d);
+      if (fill) {g.fillStyle=fill;g.fill(shape);}
+      if (width) {g.lineWidth=width;g.strokeStyle=color;g.stroke(shape);}
+    }
+    function slab(x,y,width,height,fill=stone) {
+      g.fillStyle=fill;g.fillRect(x,y,width,height);
+      g.strokeStyle=edge;g.lineWidth=1.4;g.strokeRect(x,y,width,height);
+      g.fillStyle='#ced4ab77';g.fillRect(x+2,y+1,width-4,1);
+    }
+    for (let row=0;row<12;row++) {
+      for(let x=-32*(row%2);x<591;x+=64) slab(x,row*15,64,15,row%3?'#747f69':'#79846a');
+    }
+    // A single, continuous floor with five arched bays.
+    for(const x of columns) {
+      g.save();g.translate(x,0);
+      path('M-49 176 V59 A49 34 0 0 1 49 59 V176 Z',stone,2.4);
+      const light=g.createLinearGradient(0,33,0,175);
+      light.addColorStop(0,'#444f43');light.addColorStop(.26,'#818d76');
+      light.addColorStop(.8,'#929d81');light.addColorStop(1,'#737e69');
+      path('M-41 176 V59 A41 26 0 0 1 41 59 V176 Z',light,2.3);
+      for(let i=1;i<8;i++){
+        const a=i*Math.PI/8, c=Math.cos(a),s=Math.sin(a);
+        path('M'+(41*c)+' '+(59-26*s)+' L'+(49*c)+' '+(59-34*s));
+      }
+      path('M-7 24 H7 L5 36 H-5Z',pale);
+      for(let k=0;k<6;k++){
+        const side=k%2?-1:1;
+        g.fillStyle='#404f3d44';g.fillRect(side<0?-40:27,71+k*17,13,1);
+      }
+      g.restore();
+    }
+    for(let i=0;i<6;i++) {
+      const x=45+100*i;
+      for(let k=0;k<7;k++)slab(x-8,63+k*15,16,15);
+      slab(x-12,56,24,7,pale);slab(x-12,168,24,8,pale);
+      if(i===1||i===4){
+        g.save();g.translate(x,94);
+        path('M-2 0 L-1 18 H2 L3 0Z','#564739');
+        path('M-7 0 C-14 -7 -3 -12 -6 -20 L-1 -16 L3 -28 Q14 -12 7 -6 L10 -10 Q10 -3 6 0Z','#ae6941');
+        path('M-3 -1 Q-5 -6 1 -14 L4 -3Z','#e7b554',0);
+        slab(-7,0,14,4);g.restore();
+      }
+    }
+    // Iron chains, webs and skulls along the outside walls.
+    for(const mirrored of [false,true]){
+      g.save();if(mirrored){g.translate(590,0);g.scale(-1,1)}
+      for(let i=0;i<8;i++){
+        g.beginPath();g.ellipse(20,54+i*7,i%2?2:4,5,0,0,2*Math.PI);
+        g.strokeStyle=edge;g.lineWidth=2;g.stroke();
+      }
+      path('M1 1 L15 39 M1 1 L39 30 M1 1 L65 13 M1 17 Q7 13 8 19 Q14 12 20 16 Q21 9 30 7 M1 32 Q10 26 14 33 Q20 20 32 25 Q32 14 50 10',null,1.1);
+      g.translate(19,163);
+      path('M-6 10 V5 C-19 0 -12 -13 0 -12 C13 -12 16 1 6 5 V10Z',pale);
+      path('M-9 -4 L-2 -2 L-5 2 L-9 0Z M9 -4 L2 -2 L5 2 L9 0Z M0 1 L2 5 H-2Z',edge,0);
+      path('M-2 7V10 M2 7V10');g.restore();
+    }
+    for(let i=0;i<12;i++)slab(i*50,176,50,9);
+    slab(192,2,206,21,pale);
+    slab(0,185,591,46,'#899479');
+    path('M307 190 V226 M310 190 V226',null,1);
+    // Stipple and edge shading printed into the glass.
+    const vignette=g.createRadialGradient(296,116,94,296,116,331);
+    vignette.addColorStop(0,'#1c241900');vignette.addColorStop(1,'#17221955');
+    g.fillStyle=vignette;g.fillRect(0,0,591,230);
+  }
+
+  function sheet(source) {
+    plate.getContext('2d').drawImage(source,0,0);
+  }
+  function turn(back, done) {
+    state='turning';
+    message=back?'Vissza a kastélyhoz.':'A kazamata nyílik.';
+    updateReadout();
+    if(!back) {
+      castle.width=plate.width;castle.height=plate.height;
+      castle.getContext('2d').drawImage(plate,0,0);
+      if(paper.width!==plate.width || paper.height!==plate.height) printDungeon();
+      onSecondPage=true;
+    }
+    const g=plate.getContext('2d'), w=plate.width, h=plate.height;
+    const start=performance.now();
+    const length=window.matchMedia('(prefers-reduced-motion: reduce)').matches?0:900;
+    function fold() {
+      const t=length?Math.min(1,(performance.now()-start)/length):1;
+      if(t>=1){
+        sheet(back?castle:paper);
+        onSecondPage=!back;
+        beep('pageClick');
+        done();
+        return;
+      }
+      // Reflect the corner across a moving diagonal crease. Only paper moves.
+      const progress=(1-Math.cos(t*Math.PI))/2;
+      const angle=Math.atan(.3*(1-progress)), c=Math.cos(angle), d=Math.sin(angle);
+      const crease=w*c-(w*c+h*d)*progress;
+      const size=2*(w+h);
+      g.save();
+      if(back){g.translate(w,0);g.scale(-1,1)}
+      function face(image){
+        g.save();if(back){g.translate(w,0);g.scale(-1,1)}
+        g.drawImage(image,0,0);g.restore();
+      }
+      face(back?castle:paper);
+      g.save();
+      g.transform(c,-d,d,c,c*crease,-d*crease);
+      g.beginPath();g.rect(-size,-size,size,size*2);g.clip();
+      g.transform(c,d,-d,c,-crease,0);
+      face(back?paper:castle);
+      g.restore();
+      g.translate(c*crease,-d*crease);g.rotate(-angle);
+      const shade=g.createLinearGradient(-w*.1,0,w*.04,0);
+      shade.addColorStop(0,'#17201300');shade.addColorStop(.71,'#17201399');shade.addColorStop(1,'#17201300');
+      g.fillStyle=shade;g.fillRect(-w*.1,-size,w*.14,size*2);
+      const corner=g.createLinearGradient(0,0,w*.35,0);
+      corner.addColorStop(0,'#a1a98a');corner.addColorStop(.22,'#d7daba');corner.addColorStop(1,'#aab395');
+      g.beginPath();g.rect(-size,-size,size,size*2);g.clip();
+      g.transform(-c,d,d,c,crease,0);
+      g.fillStyle=corner;g.fillRect(0,0,w,h);
+      g.shadowColor='#18261088';g.shadowBlur=w*.028;g.shadowOffsetX=-w*.02;
+      g.fillStyle=corner;g.fillRect(0,0,w,h);
+      g.restore();
+      frame=requestAnimationFrame(fold);
+    }
+    fold();
+  }
+  const shadeShape = new Path2D('M-16 13 Q-15 6 -16 0 C-20 -20 17 -21 16 -1 Q15 7 19 13 L9 8 L5 15 L-1 9 L-9 15 L-10 9 Z');
+  const crown = new Path2D('M-10 -25 L-5 -22 L0 -27 L5 -22 L10 -25 L8 -18 H-8 Z');
+  // Common grip; the upright and angled blades have separate glass segments.
+  const hilt = new Path2D('M12 -20 L16 -27 H13 V-30 H25 V-27 H21 L16 -19Z');
+  const heldBlade = new Path2D('M22 -32 L34 -42 L33 -37 L27 -32Z');
+  const thrust = new Path2D('M15 -32 V-41 L18 -45 L21 -41 V-32 Z M17 -34 H19 V-40 H17Z');
+  function drawEnemy(col,row,royal) {
+    ctx.save();
+    ctx.translate(columns[col], [51,82,117][row]);
+    const size=[.8,1,1.18][row];
+    ctx.scale(size,size*.64);
+    ctx.strokeStyle=ctx.fillStyle=ink;
+    ctx.lineWidth=2.5;
+    ctx.lineJoin='round';
+    ctx.stroke(shadeShape);
+    polygon([[-11,-6],[-3,-2],[-8,0]]);
+    polygon([[11,-6],[3,-2],[8,0]]);
+    pathSmile();
+    if(royal)ctx.fill(crown);
+    ctx.restore();
+  }
+  function pathSmile(){
+    ctx.beginPath();ctx.moveTo(-6,2);ctx.quadraticCurveTo(0,6,6,2);
+    ctx.quadraticCurveTo(0,13,-6,2);ctx.fill();
+  }
+  function draw(){
+    if(!screens.includes(state))return false;
+    if(state==='turning')return true;
+    const finished=state==='huntResult';
+    ctx.save();
+    ctx.fillStyle=ink;ctx.textAlign='center';ctx.font='900 15px Arial, sans-serif';
+    ctx.fillText('BONUS GAME',295,18);
+    ctx.font='bold 14px Arial, sans-serif';
+    ctx.fillText('TIME',41,211);
+    ctx.fillText('SCORE',365,211);
+    for(let i=0;i<Math.ceil((duration-elapsed)/1000);i++)ctx.fillRect(76+i*22,199,17,14);
+    ctx.save();ctx.translate(0,13);drawReadout(lcdNumber(points));ctx.restore();
+    if(!finished || (killed && elapsed < duration)) {
+      rows.forEach((enemy,row)=>{
+        if(enemy && (!killed || row!==2 || impactVisible)) drawEnemy(enemy.col,row,enemy.royal);
+      });
+      if(!killed && knightSprite){
+        ctx.save();ctx.translate(columns[player],176);
+        ctx.drawImage(knightSprite,-22,-54,45,56);
+        ctx.fill(hilt);
+        ctx.fill(strike>elapsed ? thrust : heldBlade, 'evenodd');
+        ctx.restore();
+      }
+      if(hit && elapsed<hit.end) {
+        ctx.save();ctx.translate(columns[hit.col]-30,116);ctx.scale(1.65,1.65);
+        ctx.fill(starShape);ctx.restore();
+        if(hit.end-elapsed<120)drawEnemy(hit.col,2,hit.royal);
+      }
+    }
+    if(state==='huntPaused')ctx.fillText('PAUSE',449,17);
+    ctx.restore();
+    return true;
+  }
+  function delay(at){
+    return at<3000?700:at<6000?600:at<8000?500:400;
+  }
+  function enemy(exclude) {
+    const choices=[0,1,2,3,4].filter(i=>i!==exclude);
+    return {col:choices[Math.floor(Math.random()*choices.length)], royal:Math.random()<0.1};
+  }
+  function end(caught){
+    clearTimeout(timer);
+    killed=caught;
+    hit=null;
+    impactVisible=true;
+    state='huntResult';
+    awardPoints(points);
+    message='Bónuszjáték vége. Szerzett pontok: '+points+'.';
+    beep(caught?'fall':'number');
+    updateReadout();
+    if(caught) {
+      let count=0;
+      const flash = () => {
+        impactVisible=!impactVisible;
+        paint();
+        if(++count<5) timer=setTimeout(flash,200);
+        else { rows.fill(null);paint();timer=setTimeout(()=>turn(true,nextLevel),1200); }
+      };
+      timer=setTimeout(flash,200);
+    } else timer=setTimeout(()=>turn(true,nextLevel),1200);
+  }
+  // One clock drives the changing beat, time bar and strike flash.
+  function sync(){
+    if(state!=='hunt')return false;
+    elapsed=Math.min(duration,performance.now()-origin);
+    while(nextBeat<=elapsed && nextBeat<duration){
+      if(rows[2]?.col===player){end(true);return false}
+      rows=[enemy(rows[0]?.col),rows[0],rows[1]];
+      nextBeat+=delay(nextBeat);
+    }
+    if(elapsed>=duration){end(false);return false}
+    return true;
+  }
+  function schedule(){
+    clearTimeout(timer);
+    if(!sync())return;
+    paint();
+    const deadlines=[nextBeat,duration,(Math.floor(elapsed/1000)+1)*1000,strike];
+    if(hit)deadlines.push(hit.end-120,hit.end);
+    const next=Math.min(...deadlines.filter(time=>time>elapsed));
+    timer=setTimeout(schedule,Math.max(1,Math.ceil(next-elapsed)));
+  }
+  function begin(){
+    state='hunt';
+    player=2;
+    points=elapsed=strike=0;
+    hit=null;killed=false;
+    rows=[enemy(2),{col:2,royal:false},null];
+    nextBeat=delay(0);
+    origin=performance.now();
+    message='Bónuszjáték. Üsd le az alsó sor szellemeit az ACTION gombbal!';
+    beep('playStart');
+    updateReadout();
+    schedule();
+  }
+  function input(direction){
+    if(!sync())return;
+    if(direction){
+      player=Math.min(4,Math.max(0,player+direction));
+      strike=0;
+    }else{
+      strike=elapsed+180;
+      if(rows[2]?.col===player){
+        hit={...rows[2],end:elapsed+210};
+        rows[2]=null;
+        points+=level*10*(hit.royal?3:1);
+        beep('action');
+      }
+    }
+    schedule();
+  }
+  function pause(){
+    if(state==='huntPaused'){
+      origin=performance.now()-elapsed;
+      state='hunt';
+      schedule();
+    }else if(sync()){
+      clearTimeout(timer);
+      silenceAudio();
+      state='huntPaused';
+    }
+    updateReadout();
+  }
+  function reset(){
+    clearTimeout(timer);
+    cancelAnimationFrame(frame);
+    if(onSecondPage)sheet(castle);
+    onSecondPage=false;
+  }
+  return {start:()=>turn(false,begin),draw,input,pause,reset};
+})();
+
 byId('off').onclick = () => reset('off');
 byId('start').onclick = startGame;
 byId('pause').onclick = togglePause;
@@ -1887,7 +2213,7 @@ byId('sound').onclick = () => {
   } catch {
     // The setting still applies for this session.
   }
-  if (state !== 'starting' && state !== 'paused') beep('action');
+  if (state !== 'starting' && state !== 'paused' && state !== 'huntPaused') beep('action');
 };
 
 document.addEventListener('keydown', event => {
