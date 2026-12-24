@@ -66,8 +66,10 @@ figcaption,b,em{display:block;font-style:normal;overflow:hidden;text-overflow:el
 .ticket button{margin-top:10px;font-size:13px}
 #lobbyButtons{margin-top:26px;display:flex;flex-wrap:wrap;justify-content:center;gap:14px}
 @media(max-width:500px){.ticket{padding:10px;gap:6px}#lobby h2{font-size:23px}}
+
+@media(max-width:820px){header>div{display:flex;flex-wrap:wrap;justify-content:center;gap:3px}header strong{flex-shrink:0}header button{font-size:12px;padding:7px}}
 </style>
-<header><strong>✦ Betűfény</strong><div><button id="sound">Hang be</button> <button id="help">Szabályok</button> <button id="home" hidden>Menü</button></div></header>
+<header><strong>✦ Betűfény</strong><div><button id="awake" title="Képernyő ébren tartása aktív ablakban">Ébren tartás</button> <button id="sound">Hang be</button> <button id="help">Szabályok</button> <button id="home" hidden>Menü</button></div></header>
 <main id="setup">
 <article><div class="tag">CSALÁDI VETÉLKEDŐ</div><h1>Betűfény</h1><canvas width="900" height="900" id="preview"></canvas></article>
 <section><h2>Ki játszik ma?</h2><p>A portréra kattintva választhatsz karaktert.</p>
@@ -186,9 +188,9 @@ function modal(title){content.replaceChildren(el('h2',title));dialog.showModal()
 $('#close').onclick=()=>dialog.close();
 $('#help').onclick=()=>{modal('Játékszabályok');for(let s of [
 'Pörgess, majd válassz mássalhangzót! Minden előfordulásért megkapod a kipörgetett összeget. A kétjegyű betűk részeit külön választjuk, például S és Z.',
-'Egy magánhangzó 200 Ft. A találatokat egyszerre fedjük fel. Ha már csak magánhangzó maradt, ingyen kérhetsz egyet.',
+'Egy magánhangzó 200 Ft. A találatokat egyszerre fedjük fel. Ha már csak magánhangzók hiányoznak, minden további magánhangzó ingyenes. Találat után újra választhatsz, hibánál a következő játékos jön.',
 'Hibánál és passznál másik játékos jön. A csőd lenullázza a fordulóban gyűjtött pénzed. Egyedül játszva újra te jössz.',
-'Aki megfejti a feladványt vagy felfedi az utolsó betűt, megtartja a fordulóban gyűjtött pénzét, és 1000 Ft jutalmat kap. A végén a legtöbb összegyűjtött pénz nyer.'])content.append(el('p',s))};
+'A megfejtést ékezetek és szóközök nélkül is elfogadjuk. Aki megfejti a feladványt vagy felfedi az utolsó betűt, megtartja a fordulóban gyűjtött pénzét, és 1000 Ft jutalmat kap. A végén a legtöbb összegyűjtött pénz nyer.'])content.append(el('p',s))};
 let sound=true,audio;
 function tone(freq,duration=.08){
  if(!audio||!sound)return;
@@ -291,8 +293,8 @@ function reaction(ok,msg){studio('react');
  later(()=>{p.actor.choose(0);if(!ok)turn=(turn+1)%players.length;ready()},1900)
 }
 function solve(){studio('letters');
- say('Mi a megfejtés?');let input=el('input');input.placeholder='Írd be a teljes szöveget';controls.append(input);
- function submit(){if(!input.value.trim())return;const norm=s=>s.normalize('NFC').toLocaleUpperCase('hu').replace(/[\s.,!?-]/g,'');if(norm(input.value)===norm(answer))win();else reaction(false,'Sajnos nem ez a megfejtés.')}
+ say('Mi a megfejtés?');let input=el('input');input.placeholder='A teljes szöveg ékezet nélkül is jó';controls.append(input);
+ function submit(){if(!input.value.trim())return;const norm=s=>s.toLocaleUpperCase('hu').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[\s.,!?-]/g,'');if(norm(input.value)===norm(answer))win();else reaction(false,'Sajnos nem ez a megfejtés.')}
  input.onkeydown=e=>{if(e.key==='Enter')submit()};action('Beküldés',submit,'gold');action('Vissza',ready);input.focus()
 }
 function win(){studio('win');
@@ -304,7 +306,35 @@ function finish(){studio("wide");
  players.forEach(p=>p.actor.choose(p.total===best?1:0));
  say((winners.length>1?'Holtverseny':'Győztes')+' • '+winners.map(p=>p.name).join(', ')+' • '+money(best));
  action('Új játék',menu,'gold')
-}</script><script>// A 3D-s díszlet az eredeti játék állapotát és portréit használja.
+}</script><script>(()=>{
+ const button=document.querySelector('#awake');
+ let wanted=true,lock=null,pending=false;
+ const active=()=>wanted&&document.visibilityState==='visible'&&document.hasFocus();
+ function display(label){
+ button.textContent=label;button.setAttribute('aria-pressed',String(wanted));
+ button.style.color=lock?'#88f5e1':''
+ }
+ if(!navigator.wakeLock){display('Ébren tartás nem elérhető');button.disabled=true;return}
+ function release(){let old=lock;lock=null;old?.release().catch(()=>{});display(wanted?'Ébren tartás • szünet':'Ébren tartás ki')}
+ async function refresh(){
+ if(!active()){release();return}
+ if(lock||pending)return;
+ pending=true;
+ try{
+ const current=await navigator.wakeLock.request('screen');
+ if(!active()||current.released){await current.release();return}
+ lock=current;display('Ébren tartás be');
+ current.addEventListener('release',()=>{if(current!==lock)return;lock=null;display('Ébren tartás • szünet');if(active())setTimeout(refresh,2000)})
+ }catch{display('Ébren tartás • újra')}
+ finally{pending=false}
+ }
+ button.onclick=()=>{wanted=!wanted||(!lock&&active());refresh()};
+ window.addEventListener('focus',refresh);window.addEventListener('blur',release);
+ window.addEventListener('pageshow',refresh);window.addEventListener('pagehide',release);
+ document.addEventListener('visibilitychange',refresh);
+ document.addEventListener('pointerup',e=>{if(e.target!==button&&!lock&&active())refresh()});
+ refresh()
+})();</script><script>// A 3D-s díszlet az eredeti játék állapotát és portréit használja.
 const studio=(()=>{
  const T=window.THREE,box=$('#theatre');
  let renderer;
@@ -2829,7 +2859,7 @@ function gameRelay(room,players,onLink,onStatus=()=>{}){
  status.append(el('br'),reset);box.append(status);return
  }
  if(!online){box.textContent='Kapcsolódás…';return}
- const url=new URL('phone.html?v=4',location.href);url.hash=peer.id+'.'+p.invite;
+ const url=new URL('phone.html?v=5',location.href);url.hash=peer.id+'.'+p.invite;
  const q=qrcode(0,'M');q.addData(url.href);q.make();box.innerHTML=q.createSvgTag(7,28)
  }
  function send(c,m){if(c.open)c.send(m)}
@@ -2838,15 +2868,15 @@ function gameRelay(room,players,onLink,onStatus=()=>{}){
  const buttons=[...controls.querySelectorAll('button')],input=controls.querySelector('input');
  const state={lobby,slots:slots.map(s=>s.name.value||names[s.id]),active:lobby||person?.bot||dialog.open?-1:person?.seat,
  actions:buttons.map(b=>b.disabled?null:b.textContent),entry:!!input,msg:lobby?'Várakozás az indításra…':$('#message').textContent,
- scores:{},board:lobby?'':Array.from($('#board').children,w=>Array.from(w.children,l=>l.textContent||'·').join('')).join(' ')};
- if(!lobby)players.forEach(p=>state.scores[p.seat]=money(p.cash));
+ category:lobby?'':category,round:lobby?'':round+' / '+limit,totals:{},scores:{},board:lobby?'':Array.from($('#board').children,w=>Array.from(w.children,l=>l.textContent||'·').join('')).join(' ')};
+ if(!lobby)players.forEach(p=>{state.scores[p.seat]=money(p.cash);state.totals[p.seat]=money(p.total)});
  const key=JSON.stringify(state);
  if(key!==stamp||force){
  if(key!==stamp){stamp=key;rev++}
  for(const c of clients){
  const p=c.player;
  if(p?.conn===c){const active=p.seat===state.active;
- send(c,{name:p.name,character:names[p.id],seat:p.seat,score:state.scores[p.seat]||'',msg:state.msg,board:state.board,rev,actions:active?state.actions:[],entry:active&&state.entry})}
+ send(c,{name:p.name,category:state.category,round:state.round,total:state.totals[p.seat]||'',seat:p.seat,score:state.scores[p.seat]||'',msg:state.msg,board:state.board,rev,actions:active?state.actions:[],entry:active&&state.entry})}
  }
  }
  return {buttons,input,active:state.active}
@@ -2905,7 +2935,7 @@ function gameRelay(room,players,onLink,onStatus=()=>{}){
  const card=el('section'),left=el('div'),code=el('div');
  const p={seat,card,code,id:s.id,name:s.name.value.trim()||names[s.id],invite:unique()};
  seats.push(p);card.className='ticket';code.className='code';card.append(left,code);tickets.append(card);
- portrait(left,p.id);left.append(el('h3',p.name),el('small',(seat+1)+'. hely · '+names[p.id]));draw(p)
+ portrait(left,p.id);left.append(el('h3',p.name),el('small',(seat+1)+'. játékos'));draw(p)
  });
  const room='bf-'+unique();
  const current=peer=new Peer(room,{secure:true});
