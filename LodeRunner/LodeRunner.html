@@ -132,7 +132,7 @@ function move(a,dx,dy){
  let x=a.x+dx,y=a.y+dy
  if(solid(x,y)||a!==hero&&bots.some(b=>b!==a&&b.x===x&&b.y===y))return false
  a.px=a.x;a.py=a.y;a.x=x;a.y=y;if(dx)a.face=dx
- a.dur=a.t=dy>0&&at(x,y)!=='H'?115:a===hero?152:400
+ a.dur=a.t=dy>0&&at(x,y)!=='H'?115:a===hero?152:450
  return true
 }
 // Scan only the current walkable row. Rank exits by reachable height, then walking distance.
@@ -169,8 +169,10 @@ function step(a){
   return
  }
  if(a!==hero&&holes.some(h=>h.x===x&&h.y===y)){a.trap=time+2700;tone(160);return}
- if(!supported(x,y)&&!(a.escape>time))return move(a,0,1)
- if(a!==hero){if(a.escape>time&&!supported(x,y)){let dx=Math.sign(hero.x-x)||a.face;return move(a,dx,0)||move(a,-dx,0)}return chase(a)}
+ // An open pit at a ladder foot takes priority over guard pathfinding.
+ const ladderPit=a!==hero&&at(x,y)==='H'&&holes.some(h=>h.x===x&&h.y===y+1)
+ if((ladderPit||!supported(x,y))&&!(a.escape>time))return move(a,0,1)
+ if(a!==hero){if(a.escape>time&&(ladderPit||!supported(x,y))){let dx=Math.sign(hero.x-x)||a.face;return move(a,dx,0)||move(a,-dx,0)}return chase(a)}
  let k=queued||held.at(-1)?.k;queued=''
  if(k==='l'||k==='r'){a.face=k==='l'?-1:1;move(a,a.face,0)}
  if(k==='u'&&at(x,y)==='H')move(a,0,-1)
