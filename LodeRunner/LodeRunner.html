@@ -31,13 +31,13 @@ main{width:98vw;padding:4px 0}header{margin:0 3px 9px}nav{gap:4px}nav button{min
 .pad{display:flex;margin:20px 2% 5px;--s:min(15vw,68px)}
 .keys{display:grid;grid-template-columns:repeat(3,var(--s));grid-template-rows:repeat(3,var(--s));gap:2px}
 .pad button{font-size:26px;height:var(--s);padding:0;min-width:0}
-.dig{display:flex;gap:8px}.dig button{width:calc(var(--s)*1.12);height:calc(var(--s)*1.16);color:#ffd16b;background:#402d48;border-color:#a66654}
+.dig{display:grid;justify-items:center;gap:8px}.dig span{text-align:center;color:#c4c6ec;font-size:11px;line-height:1.35}.dig button{width:calc(var(--s)*1.7);height:calc(var(--s)*1.48);color:#ffd16b;background:#402d48;border-color:#a66654}
 .dig small{display:block;font-size:11px;color:#ffcb83}
 footer{display:none}.hud{padding:8px 1.5%}
 }
 @media (max-width:480px){.hud small{letter-spacing:0}#name{display:none}}
 @media (orientation:landscape) and (max-height:550px){
-main{width:min(67vw,145dvh)}.pad{display:contents;--s:min(5.2vw,52px)}.keys,.dig{position:fixed;bottom:12vh}.keys{left:0}.dig{right:1vw}header{margin-bottom:4px}#logo{width:35%}.hud{padding:4px 2%}footer{display:none}
+main{width:min(67vw,145dvh)}.pad{display:contents;--s:min(5.2vw,52px)}.keys,.dig{position:fixed;bottom:12vh}.keys{left:0}.dig{right:1vw;width:14vw}.dig span{font-size:clamp(8px,1.3vw,12px)}header{margin-bottom:4px}#logo{width:35%}.hud{padding:4px 2%}footer{display:none}
 }
 </style>
 <main>
@@ -53,9 +53,9 @@ main{width:min(67vw,145dvh)}.pad{display:contents;--s:min(5.2vw,52px)}.keys,.dig
 <div id="overlay" hidden><h2></h2><p></p><button id="go"></button></div></section>
 <div class="pad">
 <div class="keys"><i></i><button data-k="u">▲</button><i></i><button data-k="l">◀</button><i></i><button data-k="r">▶</button><i></i><button data-k="d">▼</button></div>
-<div class="dig"><button data-k="a">↙<small>ÁSÁS</small></button><button data-k="b">↘<small>ÁSÁS</small></button></div>
+<div class="dig"><button data-k="dig" aria-label="Ásás">⛏<small>ÁSÁS</small></button><span>Másik irányba<br>tartsd nyomva<br>és nyomj ◀ / ▶</span></div>
 </div>
-<footer><span><kbd>← ↑ ↓ →</kbd> Mozgás</span><span><kbd>Space</kbd> Ásás előre</span><span><kbd>P</kbd> Szünet</span><span id="hint">Gyűjtsd össze a kristályokat!</span></footer>
+<footer><span><kbd>← ↑ ↓ →</kbd> 1 lépés</span><span><kbd>Space</kbd> Ásás</span><span><kbd>Space + ← / →</kbd> Irányított ásás</span><span><kbd>P</kbd> Szünet</span><span id="hint">Gyűjtsd össze a kristályokat!</span></footer>
 </main>
 <script>
 'use strict'
@@ -67,7 +67,7 @@ const levels=[
 ['Mélység',[[1,6,10,20],[0,11,15,20],[0,4,8,16,19,20]],[[4,15,20],[2,10,16],[4,11,18]],[[1,3],[11,3],[20,3],[1,2],[15,2],[4,1],[9,1],[19,1],[13,0]],[[16,3],[8,2],[19,0]],5],
 ['Csillagkapu',[[0,4,8,12,16,20],[1,8,12,19],[0,5,9,11,15,20]],[[2,10,18],[4,16],[2,7,13,18]],[[0,3],[8,3],[20,3],[1,2],[12,2],[19,2],[0,1],[11,1],[20,1],[6,0],[15,0]],[[20,0],[6,2],[17,3]],10]]
 
-let level=0,lives=3,points=0,base=0,map,gems,holes,hero,bots,exit,total,time,mode,action,held=[],queued='',fx=[],audio,muted=false
+let level=0,lives=3,points=0,base=0,map,gems,holes,hero,bots,exit,total,time,mode,action,held=[],queue=[],fx=[],audio,muted=false
 const at=(x,y)=>map[y]?.[x]??'X',solid=(x,y)=>'X#'.includes(at(x,y)),key=(x,y)=>y*21+x
 const actor=(x,y)=>({x,y,px:x,py:y,dur:0,t:0,face:1,trap:0})
 function init(){
@@ -101,14 +101,14 @@ function tone(hz,len=.09){
  g.gain.setValueAtTime(.035,audio.currentTime);g.gain.exponentialRampToValueAtTime(.0001,audio.currentTime+len)
  o.start();o.stop(audio.currentTime+len)
 }
-function clear(){held=[];queued='';document.querySelectorAll('.on').forEach(e=>e.classList.remove('on'))}
+function clear(){held=[];queue=[];document.querySelectorAll('.on').forEach(e=>e.classList.remove('on'))}
 function dialog(title,desc,label,fn){
  clear();mode='dialog';$('h2').textContent=title;$('p').textContent=desc;$('#go').textContent=label;action=fn;$('#overlay').hidden=false
 }
 function pause(help=false){
  if(mode==='dialog')return
  let old=mode
- dialog(help?'Hogyan játssz?':'Szünet',help?'Gyűjtsd össze a kristályokat, majd menj a kapuhoz! A Space előre és lefelé ás. Telefonon használd a ↙ ↘ gombokat. A csapdába esett őr fején átfuthatsz. Ha a gödör rád zárul, egy életet veszítesz.':'A bánya vár rád.','Folytatás',()=>{$('#overlay').hidden=true;mode=old})
+ dialog(help?'Hogyan játssz?':'Szünet',help?'Gyűjtsd össze a kristályokat, majd menj a kapuhoz! Egy gombnyomás egy lépés. Az Ásás vagy a Space felengedéskor előre ás. Másik irányhoz tartsd nyomva, és nyomj balra vagy jobbra. Ha rád zárul a gödör, veszítesz egy életet.':'A bánya vár rád.','Folytatás',()=>{$('#overlay').hidden=true;mode=old})
 }
 function lose(buried=false){
  tone(92,.45);lives--;hud()
@@ -173,7 +173,7 @@ function step(a){
  const ladderPit=a!==hero&&at(x,y)==='H'&&holes.some(h=>h.x===x&&h.y===y+1)
  if((ladderPit||!supported(x,y))&&!(a.escape>time))return move(a,0,1)
  if(a!==hero){if(a.escape>time&&(ladderPit||!supported(x,y))){let dx=Math.sign(hero.x-x)||a.face;return move(a,dx,0)||move(a,-dx,0)}return chase(a)}
- let k=queued||held.at(-1)?.k;queued=''
+ const k=queue.shift()
  if(k==='l'||k==='r'){a.face=k==='l'?-1:1;move(a,a.face,0)}
  if(k==='u'&&at(x,y)==='H')move(a,0,-1)
  if(k==='d'&&!solid(x,y+1))move(a,0,1)
@@ -205,12 +205,26 @@ function tick(dt){
  for(let b of bots){let [u,v]=pos(b);if(!b.trap&&Math.abs(u-x)<.59&&Math.abs(v-y)<.75)return lose()}
 }
 function press(id,k,el){
- if(mode==='dialog')return
+ if(mode==='dialog'||held.some(h=>h.id===id))return
  if(!audio&&window.AudioContext)audio=new AudioContext()
  if(audio?.state==='suspended')audio.resume()
- mode='run';held.push({id,k,el});queued=k;el?.classList.add('on')
+ const dig=held.find(h=>h.k==='dig')
+ held.push({id,k,el});el?.classList.add('on')
+ // A tap digs on release. A direction while held consumes that tap.
+ if(k==='dig')return
+ mode='run'
+ if(dig&&(k==='l'||k==='r')){
+  dig.used=true
+  queue.push(k==='l'?'a':'b')
+ }else queue.push(k)
 }
-function release(id){held=held.filter(h=>{if(h.id!==id)return true;h.el?.classList.remove('on');return false})}
+function release(id,cancel=false){
+ const index=held.findIndex(h=>h.id===id)
+ if(index<0)return
+ const [h]=held.splice(index,1)
+ if(!held.some(other=>other.el===h.el))h.el?.classList.remove('on')
+ if(h.k==='dig'&&!h.used&&!cancel){mode='run';queue.push('dig')}
+}
 const keys={Space:'dig',ArrowLeft:'l',ArrowRight:'r',ArrowUp:'u',ArrowDown:'d',KeyZ:'a',KeyX:'b',KeyA:'l',KeyD:'r',KeyW:'u',KeyS:'d'}
 window.onkeydown=e=>{
  if(keys[e.code]||['KeyP','Escape'].includes(e.code))e.preventDefault()
@@ -221,21 +235,22 @@ window.onkeydown=e=>{
 }
 window.onkeyup=e=>release(e.code)
 const pad=$('.pad')
-function touch(e){
- let el=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-k]')
- if(held.find(h=>h.id===e.pointerId)?.el===el)return
- release(e.pointerId);if(el)press(e.pointerId,el.dataset.k,el)
+pad.onpointerdown=e=>{
+ const el=e.target.closest('[data-k]')
+ if(!el||e.button!==0)return
+ e.preventDefault()
+ el.setPointerCapture(e.pointerId)
+ press(e.pointerId,el.dataset.k,el)
 }
-pad.onpointerdown=e=>{e.preventDefault();pad.setPointerCapture(e.pointerId);touch(e)}
-pad.onpointermove=e=>{if(pad.hasPointerCapture(e.pointerId))touch(e)}
-pad.onlostpointercapture=pad.onpointerup=pad.onpointercancel=e=>release(e.pointerId)
+pad.onpointerup=e=>release(e.pointerId)
+pad.onlostpointercapture=pad.onpointercancel=e=>release(e.pointerId,true)
 pad.oncontextmenu=e=>e.preventDefault()
 $('#pause').onclick=()=>mode==='dialog'?action():pause()
 $('#go').onclick=()=>action()
 $('#help').onclick=()=>pause(true)
 $('#reset').onclick=()=>{if(mode!=='dialog')init()}
 $('#sound').onclick=()=>{muted=!muted;$('#waves').style.opacity=muted?0:1;tone(540)}
-window.onblur=()=>{if(mode==='run')pause()}
+window.onblur=()=>{if(mode==='run')pause();else clear()}
 
 const rect=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(Math.floor(x),Math.floor(y),w,h)}
 function sprite(rows,x,y,p,s=2){rows.forEach((r,j)=>[...r].forEach((v,i)=>{if(p[v])rect(x+i*s,y+j*s,s,s,p[v])}))}
