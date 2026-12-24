@@ -32,6 +32,25 @@ small{display:block;font-size:.66em;letter-spacing:0}
  span{min-height:44px}
  .wheel svg{height:13svh}
 }
+@media(min-width:581px) and (max-height:870px){
+ main{padding:10px 0 16px}
+ h1{font-size:clamp(34px,8svh,64px)}
+ p{margin:8px 0 14px;font-size:17px}
+ nav{gap:14px}
+ a{padding:5px}
+ span{min-height:44px;font-size:20px;padding:4px 12px}
+ a svg{height:16svh}
+ .wheel svg{height:13svh}
+}
+@media(min-width:581px) and (max-height:575px){
+ a{flex-direction:row;justify-content:space-around}
+ a svg,.wheel svg{width:32%;height:clamp(54px,18svh,100px);flex:none}
+ span{width:66%;font-size:16px;justify-content:center;padding:3px}
+ span:after{display:none}
+ p{display:none}
+ h1{margin-bottom:14px}
+ nav{gap:10px}
+}
 </style>
 <main>
 <svg width="0" height="0" aria-hidden="true">
