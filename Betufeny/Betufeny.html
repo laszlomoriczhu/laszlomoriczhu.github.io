@@ -79,7 +79,7 @@ figcaption,b,em{display:block;font-style:normal;overflow:hidden;text-overflow:el
 <h2>Csatlakozzatok a telefonotokkal!</h2>
 <p id="hint">Mindenki a saját neve melletti QR-kódot olvassa be.</p>
 <div id="tickets"></div>
-<div id="lobbyButtons"><button id="edit">‹ Adatok módosítása</button> <button class="gold" id="go">Játék indítása　▶</button></div>
+<div id="lobbyButtons"><button id="edit">‹ Adatok módosítása</button> <button class="gold" id="go" disabled>Játék indítása　▶</button></div>
 </main>
 <main hidden id="show">
 <div id="theatre"></div><div id="category"></div><div id="board"></div>
@@ -2732,20 +2732,28 @@ var qrcode = function() {
 //# sourceMappingURL=peerjs.min.js.map
 </script><script>(()=>{
  const lobby=$('#lobby'),tickets=$('#tickets'),clients=new Set();
- const unique=()=>crypto.randomUUID();
+ const unique=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
  let peer,rev=0,stamp='',online=false,loop,seats=[];
+ let probe=null;
+ function ready(p){return !!(p.conn?.open&&p.conn.confirmed&&Date.now()-p.conn.last<10500)}
+ function gate(){
+ const count=seats.filter(ready).length,go=$('#go');
+ go.disabled=!seats.length||count!==seats.length||!!probe;
+ go.textContent=probe?'Kapcsolat ellenőrzése…':go.disabled?'Telefonok • '+count+' / '+seats.length:'Játék indítása　▶';
+ }
  function draw(p){
+ gate();
  const box=p.code;
- box.replaceChildren();p.card.classList.toggle('paired',!!p.conn);
+ box.replaceChildren();p.card.classList.toggle('paired',ready(p));
  if(p.token){
- let status=el('div'),mark=el('strong',p.conn?'✓':'…');
- status.className='ok';status.append(mark,p.conn?'Csatlakozott':'Nincs kapcsolat');
+ let status=el('div'),mark=el('strong',ready(p)?'✓':'…');
+ status.className='ok';status.append(mark,ready(p)?'Csatlakozott':p.conn?'Ellenőrzés…':'Nincs kapcsolat');
  const reset=el('button','Új QR-kód');
  reset.onclick=()=>{const old=p.conn;p.conn=null;p.token=null;p.invite=unique();old?.close();draw(p)};
  status.append(el('br'),reset);box.append(status);return
  }
  if(!online){box.textContent='Kapcsolódás…';return}
- const url=new URL('phone.html?v=2',location.href);url.hash=peer.id+'.'+p.invite;
+ const url=new URL('phone.html?v=3',location.href);url.hash=peer.id+'.'+p.invite;
  const q=qrcode(0,'M');q.addData(url.href);q.make();box.innerHTML=q.createSvgTag(7,28)
  }
  function send(c,m){if(c.open)c.send(m)}
@@ -2784,6 +2792,15 @@ var qrcode = function() {
  send(c,{token:p.token});draw(p);sync(true);return
  }
  if(c.player.conn!==c)return;
+ if(m.ready===c.player.token){c.confirmed=true;draw(c.player);return}
+ if(!c.confirmed)return;
+ if(probe&&m.ack===probe.id){
+ probe.pending.delete(c.player);
+ if(!probe.pending.size&&seats.every(s=>ready(s)&&probe.links.has(s.conn))){
+ probe=null;lobby.hidden=true;$('#start').click();sync(true);gate()
+ }
+ return
+ }
  if(m.ping){send(c,{pong:true});return}
  const {buttons,input,active}=sync();
  if(m.rev!==rev||c.player.seat!==active||!Number.isInteger(m.index)||!buttons[m.index]||buttons[m.index].disabled)return;
@@ -2792,11 +2809,16 @@ var qrcode = function() {
  })
  }
  function reset(){
- clearInterval(loop);const prev=peer;peer=null;online=false;clients.clear();seats=[];prev?.destroy();tickets.replaceChildren();
+ probe=null;clearInterval(loop);const prev=peer;peer=null;online=false;clients.clear();seats=[];prev?.destroy();tickets.replaceChildren();
  lobby.hidden=true;$('#setup').hidden=false
  }
  $('#edit').onclick=reset;
- $('#go').onclick=()=>{lobby.hidden=true;$('#start').click();sync(true)};
+ $('#go').onclick=()=>{
+ if(probe||!seats.length||!seats.every(ready)){gate();return}
+ const check=probe={id:unique(),links:new Set(seats.map(p=>p.conn)),pending:new Set(seats)};
+ gate();for(const p of seats)send(p.conn,{check:check.id});
+ setTimeout(()=>{if(probe!==check)return;probe=null;gate();$('#hint').textContent='Nem érkezett válasz mindenkitől. Nyissátok meg a telefonon a játék lapját, majd indítsátok újra a kört.'},4500)
+ };
  new MutationObserver(()=>{if(peer&&!$('#setup').hidden){$('#setup').hidden=true;lobby.hidden=false;sync(true)}}).observe($('#setup'),{attributes:true,attributeFilter:['hidden']});
  $('#pair').onclick=()=>{
  if(!window.isSecureContext||location.protocol==='file:'||!window.Peer){modal('Telefonos játék');content.append(el('p','Nyisd meg a játékot a GitHub Pages oldalán a QR-kódokhoz.'));return}
@@ -2809,11 +2831,11 @@ var qrcode = function() {
  seats.push(p);card.className='ticket';code.className='code';card.append(left,code);tickets.append(card);
  portrait(left,p.id);left.append(el('h3',p.name),el('small',(seat+1)+'. hely · '+names[p.id]));draw(p)
  });
- const current=peer=new Peer('bf-'+unique(),{secure:true,config:{iceServers:[{urls:'stun:stun.l.google.com:19302'}]}});
+ const current=peer=new Peer('bf-'+unique(),{secure:true});
  current.on('connection',c=>{if(current===peer)attach(c);else c.close()});
  current.on('open',()=>{if(peer!==current)return;online=true;seats.forEach(draw);$('#hint').textContent='Mindenki a saját neve melletti QR-kódot olvassa be.'});
  current.on('disconnected',()=>{if(peer!==current)return;online=false;seats.forEach(draw);setTimeout(()=>{if(current===peer&&current.disconnected&&!current.destroyed)current.reconnect()},2300)});
  current.on('error',()=>{if(current===peer&&!online)$('#hint').textContent='Nincs kapcsolat. Ellenőrizd az internetet, majd lépj vissza az adatokhoz és hagyd jóvá újra.'});
- loop=setInterval(()=>{for(const c of clients)if(Date.now()-c.last>24000)c.close();sync()},200)
+ loop=setInterval(()=>{for(const c of clients)if(Date.now()-c.last>10500)c.close();sync()},200)
  }
 })();</script></html>
