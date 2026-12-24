@@ -53,9 +53,9 @@ main{width:min(67vw,145dvh)}.pad{display:contents;--s:min(5.2vw,52px)}.keys,.dig
 <div id="overlay" hidden><h2></h2><p></p><button id="go"></button></div></section>
 <div class="pad">
 <div class="keys"><i></i><button data-k="u">▲</button><i></i><button data-k="l">◀</button><i></i><button data-k="r">▶</button><i></i><button data-k="d">▼</button></div>
-<div class="dig"><button data-k="dig" aria-label="Ásás">⛏<small>ÁSÁS</small></button><span>Másik irányba<br>tartsd nyomva<br>és nyomj ◀ / ▶</span></div>
+<div class="dig"><button data-k="dig" aria-label="Ásás">⛏<small>ÁSÁS</small></button><span>Tartsd nyomva<br>+ ◀ vagy ▶<br>akár egymás után</span></div>
 </div>
-<footer><span><kbd>← ↑ ↓ →</kbd> 1 lépés</span><span><kbd>Space</kbd> Ásás</span><span><kbd>Space + ← / →</kbd> Irányított ásás</span><span><kbd>P</kbd> Szünet</span><span id="hint">Gyűjtsd össze a kristályokat!</span></footer>
+<footer><span><kbd>← ↑ ↓ →</kbd> Lépés / futás</span><span><kbd>Space</kbd> Ásás</span><span><kbd>Z</kbd> Balra ás <kbd>X</kbd> Jobbra ás</span><span><kbd>P</kbd> Szünet</span><span id="hint">Gyűjtsd össze a kristályokat!</span></footer>
 </main>
 <script>
 'use strict'
@@ -108,7 +108,7 @@ function dialog(title,desc,label,fn){
 function pause(help=false){
  if(mode==='dialog')return
  let old=mode
- dialog(help?'Hogyan játssz?':'Szünet',help?'Gyűjtsd össze a kristályokat, majd menj a kapuhoz! Egy gombnyomás egy lépés. Az Ásás vagy a Space felengedéskor előre ás. Másik irányhoz tartsd nyomva, és nyomj balra vagy jobbra. Ha rád zárul a gödör, veszítesz egy életet.':'A bánya vár rád.','Folytatás',()=>{$('#overlay').hidden=true;mode=old})
+ dialog(help?'Hogyan játssz?':'Szünet',help?'Gyűjtsd össze a kristályokat, majd menj a kapuhoz! Koppints egy lépéshez, tartsd nyomva a folyamatos mozgáshoz. Az Ásás vagy a Space előre ás. Két gödörhöz tartsd nyomva, és nyomj ◀, majd ▶ gombot. Billentyűzeten a Z balra, az X jobbra ás.':'A bánya vár rád.','Folytatás',()=>{$('#overlay').hidden=true;mode=old})
 }
 function lose(buried=false){
  tone(92,.45);lives--;hud()
@@ -173,7 +173,10 @@ function step(a){
  const ladderPit=a!==hero&&at(x,y)==='H'&&holes.some(h=>h.x===x&&h.y===y+1)
  if((ladderPit||!supported(x,y))&&!(a.escape>time))return move(a,0,1)
  if(a!==hero){if(a.escape>time&&(ladderPit||!supported(x,y))){let dx=Math.sign(hero.x-x)||a.face;return move(a,dx,0)||move(a,-dx,0)}return chase(a)}
- const k=queue.shift()
+ // Repeat only when ready for a new tile. Never buffer auto-repeat.
+ const direction=held.findLast(h=>h.repeatAt!==undefined)
+ const repeat=direction&&time>=direction.repeatAt&&!held.some(h=>h.k==='dig')
+ const k=queue.shift()??(repeat?direction.k:null)
  if(k==='l'||k==='r'){a.face=k==='l'?-1:1;move(a,a.face,0)}
  if(k==='u'&&at(x,y)==='H')move(a,0,-1)
  if(k==='d'&&!solid(x,y+1))move(a,0,1)
@@ -209,14 +212,18 @@ function press(id,k,el){
  if(!audio&&window.AudioContext)audio=new AudioContext()
  if(audio?.state==='suspended')audio.resume()
  const dig=held.find(h=>h.k==='dig')
- held.push({id,k,el});el?.classList.add('on')
+ const input={id,k,el}
+ held.push(input);el?.classList.add('on')
  // A tap digs on release. A direction while held consumes that tap.
  if(k==='dig')return
  mode='run'
  if(dig&&(k==='l'||k==='r')){
   dig.used=true
   queue.push(k==='l'?'a':'b')
- }else queue.push(k)
+ }else{
+  if(['l','r','u','d'].includes(k))input.repeatAt=time+260
+  queue.push(k)
+ }
 }
 function release(id,cancel=false){
  const index=held.findIndex(h=>h.id===id)
