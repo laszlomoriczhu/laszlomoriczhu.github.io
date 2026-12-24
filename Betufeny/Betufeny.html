@@ -2859,7 +2859,7 @@ function gameRelay(room,players,onLink,onStatus=()=>{}){
  status.append(el('br'),reset);box.append(status);return
  }
  if(!online){box.textContent='Kapcsolódás…';return}
- const url=new URL('phone.html?v=5',location.href);url.hash=peer.id+'.'+p.invite;
+ const url=new URL('phone.html?v=6',location.href);url.hash=peer.id+'.'+p.invite;
  const q=qrcode(0,'M');q.addData(url.href);q.make();box.innerHTML=q.createSvgTag(7,28)
  }
  function send(c,m){if(c.open)c.send(m)}
