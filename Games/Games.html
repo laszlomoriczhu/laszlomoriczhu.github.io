@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="hu">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Játéksarok</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;min-height:100svh;display:grid;place-items:center;background:radial-gradient(#eddfc5 1px,transparent 1.5px) center/20px 20px,#fff9e9;color:#242344;font:700 1rem "Trebuchet MS",Arial,sans-serif}
+main{width:min(92%,740px);padding:28px 0 36px;text-align:center}
+h1{font:1000 clamp(36px,10vw,76px)/1.12 "Arial Black",Arial,sans-serif;letter-spacing:-.055em;margin:0;transform:rotate(-3deg);text-shadow:0 .055em #ffbf3c}
+p{margin:14px 0 26px;font-size:clamp(16px,3vw,20px)}
+nav{display:grid;grid-template-columns:repeat(2,1fr);gap:clamp(12px,3vw,26px)}
+a{display:flex;flex-direction:column;align-items:center;color:inherit;text-decoration:none;background:var(--bg);border:3px solid;border-radius:24px;box-shadow:0 5px;transition:transform .16s,box-shadow .16s;padding:8px;min-width:0}
+a:focus-visible{outline:4px solid #2760ff;outline-offset:6px}
+@media(hover:hover){a:hover{transform:translateY(-4px);box-shadow:0 9px}}
+a:active{transform:translateY(4px);box-shadow:0 1px}
+svg{display:block;stroke:currentColor;stroke-width:4;stroke-linecap:round;stroke-linejoin:round;fill:white}
+a svg{width:100%;height:clamp(112px,20vh,184px);flex:1 0 auto}
+span{width:100%;background:#fffdf6;border:2px solid;border-radius:16px;display:flex;align-items:center;justify-content:space-between;padding:8px 10px 8px 14px;letter-spacing:-.04em;font-size:clamp(16px,3.2vw,24px);min-height:56px}
+span:after{content:"";border:8px solid transparent;border-left:12px solid;border-right:0;margin-left:4px}
+small{display:block;font-size:.66em;letter-spacing:0}
+@media(max-width:580px){span{justify-content:center;padding:5px 2px}span:after{display:none}a{padding:5px;border-radius:20px}a svg{height:clamp(94px,32vw,148px)}}
+@media(max-width:360px){span{font-size:14px}}
+</style>
+<main>
+<svg width="0" height="0" aria-hidden="true">
+<defs>
+<path id="star" d="M0-14Q2-2 12 0Q2 2 0 14Q-2 2-12 0Q-2-2 0-14Z" stroke-width="2.5"/>
+<g id="shine"><use href="#star" x="30" y="46"/><use href="#star" x="171" y="98"/><circle cx="158" cy="27" r="4" stroke-width="2.5"/><circle cx="43" cy="109" r="3" stroke-width="2.5"/></g>
+<g id="orb"><circle r="24"/><path d="M-14-6Q-12-13-5-14" stroke="white" fill="none"/></g>
+</defs>
+</svg>
+<h1>Játéksarok</h1>
+<p>Melyikkel játszol ma?</p>
+<nav aria-label="Játékok">
+<a style="--bg:#ffb19b" href="https://laszlomoriczhu.github.io/Dart/Dart.html">
+<svg viewBox="0 0 200 140" aria-hidden="true">
+<use href="#shine"/><circle cx="91" cy="75" r="51" fill="#d74851"/><circle cx="86" cy="70" r="51" fill="#ff5561"/><circle cx="86" cy="70" r="39"/><circle cx="86" cy="70" r="27" fill="#ff5561"/><circle cx="86" cy="70" r="14"/>
+<g transform="translate(86 70) rotate(-32)"><path d="M0 0H107"/><rect x="14" y="-7" width="48" height="14" rx="7" fill="#ffce42"/><path fill="#48ddd1" d="M68 0L82-17H110L99 0L110 17H82Z"/><path d="M69 0H99"/></g>
+</svg><span><b>DART<small>Állati mentőakció</small></b></span></a>
+<a style="--bg:#bfb5ff" href="https://laszlomoriczhu.github.io/LodeRunner/LodeRunner.html">
+<svg viewBox="0 0 200 140" aria-hidden="true">
+<use href="#shine"/><g transform="rotate(10 100 70)"><path fill="#36baff" d="M100 12L146 48L126 109L100 129L54 93L65 32Z"/>
+<path fill="#84faff" d="M100 12L112 44L80 60L65 32Z"/><path fill="#5772f8" d="M112 44L146 48L126 109L100 129Z"/><path fill="#bbffff" d="M100 12L146 48L112 44Z"/><path fill="#55e4ff" d="M80 60L112 44L100 129L70 106Z"/><path d="M87 65L101 58" stroke="white"/></g><use href="#star" x="136" y="80"/>
+</svg><span>Kristályfutam</span></a>
+<a style="--bg:#9be5be" href="https://laszlomoriczhu.github.io/Atomix/Atomix.html">
+<svg viewBox="0 0 200 140" aria-hidden="true">
+<use href="#shine"/><path d="M98 66Q62 75 60 28Q101 27 98 66Z" fill="#72cf46"/><path d="M99 62Q96 17 141 14Q142 57 99 62Z" fill="#b9ef4f"/>
+<path d="M47 87L99 64L150 94" stroke-width="18" fill="none"/><path d="M47 87L99 64L150 94" stroke="white" stroke-width="10" fill="none"/>
+<use href="#orb" transform="translate(99 66) scale(1.34)" fill="#ff626a"/><use href="#orb" x="50" y="93"/><use href="#orb" x="143" y="99"/>
+<path d="M86 63v4m24-4v4m-18 9q6 7 12 0" fill="none"/>
+</svg><span>Erdei molekulák</span></a>
+<a style="--bg:#ffda70" href="https://laszlomoriczhu.github.io/Casio/DC.html">
+<svg viewBox="0 0 200 140" aria-hidden="true">
+<use href="#shine"/><path d="M99 47V10L135 21L99 32" fill="#ff565d"/>
+<path fill="#fff1d2" d="M66 119V42H80V52H93V42H107V52H120V42H134V119Z"/>
+<g id="tower"><path fill="#ffb584" d="M45 121V84L40 78V63H52V71H63V63H75V78L70 84V121Z"/><path d="M57 92v9"/></g><use href="#tower" x="85"/>
+<path fill="#ae625d" d="M86 120V98a14 14 0 0 1 28 0v22Z"/><path d="M99 66v6M36 121H164"/>
+</svg><span>Dragon Castle</span></a>
+</nav>
+</main>
+</html>
