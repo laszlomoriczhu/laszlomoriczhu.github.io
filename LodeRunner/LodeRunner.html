@@ -55,7 +55,7 @@ main{width:min(67vw,145dvh)}.pad{display:contents;--s:min(5.2vw,52px)}.keys,.dig
 <div class="keys"><i></i><button data-k="u">▲</button><i></i><button data-k="l">◀</button><i></i><button data-k="r">▶</button><i></i><button data-k="d">▼</button></div>
 <div class="dig"><button data-k="a">↙<small>ÁSÁS</small></button><button data-k="b">↘<small>ÁSÁS</small></button></div>
 </div>
-<footer><span><kbd>← ↑ ↓ →</kbd> Mozgás</span><span><kbd>Z</kbd> <kbd>X</kbd> Ásás</span><span><kbd>P</kbd> Szünet</span><span id="hint">Gyűjtsd össze a kristályokat!</span></footer>
+<footer><span><kbd>← ↑ ↓ →</kbd> Mozgás</span><span><kbd>Space</kbd> Ásás előre</span><span><kbd>P</kbd> Szünet</span><span id="hint">Gyűjtsd össze a kristályokat!</span></footer>
 </main>
 <script>
 'use strict'
@@ -73,7 +73,7 @@ const actor=(x,y)=>({x,y,px:x,py:y,dur:0,t:0,face:1,trap:0})
 function init(){
  let [title,rows,ladders,items,guards,gate]=levels[level]
  map=Array.from({length:11},()=>Array(21).fill(' '))
- map[10].fill('X')
+ map[10].fill('#')
  rows.forEach((row,i)=>{
   let y=1+i*3
   for(let j=0;j<row.length;j+=2){
@@ -108,11 +108,11 @@ function dialog(title,desc,label,fn){
 function pause(help=false){
  if(mode==='dialog')return
  let old=mode
- dialog(help?'Hogyan játssz?':'Szünet',help?'Szedd össze a türkiz kristályokat, majd menj a fenti kapuhoz! A kötélen lefelé engedheted el magad. A sárga sisakos bányászt irányítod. Csak a lila tégla ásható, átlósan lefelé. A gödörbe esett őr fején átfuthatsz. A tégla idővel visszanő.':'A bánya vár rád.','Folytatás',()=>{$('#overlay').hidden=true;mode=old})
+ dialog(help?'Hogyan játssz?':'Szünet',help?'Gyűjtsd össze a kristályokat, majd menj a kapuhoz! A Space előre és lefelé ás. Telefonon használd a ↙ ↘ gombokat. A csapdába esett őr fején átfuthatsz. Ha a gödör rád zárul, egy életet veszítesz.':'A bánya vár rád.','Folytatás',()=>{$('#overlay').hidden=true;mode=old})
 }
-function lose(){
+function lose(buried=false){
  tone(92,.45);lives--;hud()
- if(lives)dialog('Elkaptak!',lives+' életed maradt.','Újra',init)
+ if(lives)dialog(buried?'Betemetett a gödör!':'Elkaptak!',lives+' életed maradt.','Újra',init)
  else dialog('Vége a játéknak',points+' pont','Új játék',restart)
 }
 function restart(){level=base=0;lives=3;init()}
@@ -132,7 +132,7 @@ function move(a,dx,dy){
  let x=a.x+dx,y=a.y+dy
  if(solid(x,y)||a!==hero&&bots.some(b=>b!==a&&b.x===x&&b.y===y))return false
  a.px=a.x;a.py=a.y;a.x=x;a.y=y;if(dx)a.face=dx
- a.dur=a.t=dy>0&&at(x,y)!=='H'?115:a===hero?152:285
+ a.dur=a.t=dy>0&&at(x,y)!=='H'?115:a===hero?152:400
  return true
 }
 // Scan only the current walkable row. Rank exits by reachable height, then walking distance.
@@ -165,18 +165,18 @@ function chase(b){
 function step(a){
  let {x,y}=a
  if(a.trap){
-  if(time>=a.trap&&move(a,0,-1)){a.trap=0;a.escape=time+600}
+  if(time>=a.trap&&move(a,0,-1)){a.trap=0;a.escape=time+a.dur+300}
   return
  }
  if(a!==hero&&holes.some(h=>h.x===x&&h.y===y)){a.trap=time+2700;tone(160);return}
  if(!supported(x,y)&&!(a.escape>time))return move(a,0,1)
  if(a!==hero){if(a.escape>time&&!supported(x,y)){let dx=Math.sign(hero.x-x)||a.face;return move(a,dx,0)||move(a,-dx,0)}return chase(a)}
  let k=queued||held.at(-1)?.k;queued=''
- if(k==='l'||k==='r')move(a,k==='l'?-1:1,0)
+ if(k==='l'||k==='r'){a.face=k==='l'?-1:1;move(a,a.face,0)}
  if(k==='u'&&at(x,y)==='H')move(a,0,-1)
  if(k==='d'&&!solid(x,y+1))move(a,0,1)
- if(k==='a'||k==='b'){
-  let dx=k==='a'?-1:1;a.face=dx
+ if(k==='dig'||k==='a'||k==='b'){
+  let dx=k==='dig'?a.face:k==='a'?-1:1;a.face=dx
   if(at(x+dx,y+1)==='#'&&!solid(x+dx,y)){
    map[y+1][x+dx]=' ';holes.push({x:x+dx,y:y+1,end:time+5400});tone(235);burst(x+dx,y+1,'#bb88ff')
    a.px=x;a.py=y;a.t=a.dur=180
@@ -188,7 +188,7 @@ function tick(dt){
  time+=dt
  for(let h of holes)if(time>=h.end){
   map[h.y][h.x]='#'
-  if(hero.x===h.x&&hero.y===h.y)return lose()
+  if(hero.x===h.x&&hero.y===h.y)return lose(true)
   for(let b of bots)if(b.x===h.x&&b.y===h.y)Object.assign(b,actor(h.x,0),{escape:0})
  }
  holes=holes.filter(h=>time<h.end)
@@ -209,12 +209,12 @@ function press(id,k,el){
  mode='run';held.push({id,k,el});queued=k;el?.classList.add('on')
 }
 function release(id){held=held.filter(h=>{if(h.id!==id)return true;h.el?.classList.remove('on');return false})}
-const keys={ArrowLeft:'l',ArrowRight:'r',ArrowUp:'u',ArrowDown:'d',KeyZ:'a',KeyX:'b',KeyA:'l',KeyD:'r',KeyW:'u',KeyS:'d'}
+const keys={Space:'dig',ArrowLeft:'l',ArrowRight:'r',ArrowUp:'u',ArrowDown:'d',KeyZ:'a',KeyX:'b',KeyA:'l',KeyD:'r',KeyW:'u',KeyS:'d'}
 window.onkeydown=e=>{
- if(keys[e.code]||['KeyP','Space','Escape'].includes(e.code))e.preventDefault()
+ if(keys[e.code]||['KeyP','Escape'].includes(e.code))e.preventDefault()
  if(e.repeat)return
  if(keys[e.code])press(e.code,keys[e.code])
- if(['KeyP','Escape','Space'].includes(e.code))mode==='dialog'?action():pause()
+ if(['KeyP','Escape'].includes(e.code))mode==='dialog'?action():pause()
  if(e.code==='Enter'&&mode==='dialog'){e.preventDefault();action()}
 }
 window.onkeyup=e=>release(e.code)
@@ -315,7 +315,11 @@ function render(ms){
  sprite(['..a..','.aaa.','aaaaa','..a..','..a..'],x+11,11,{a:c})
  if(!gems.size)glow(x+16,16,'#3bffb677')
  map.forEach((row,j)=>row.forEach((v,i)=>tile(v,i*32,j*32)))
- for(let h of holes)if(h.end-time<1250&&Math.floor(time/150)%2)rect(h.x*32,h.y*32+26,32,5,'#ff896f')
+ for(let h of holes){
+  const remaining=h.end-time
+  rect(h.x*32,h.y*32+29,Math.ceil(32*remaining/5400),3,remaining<1500?'#ff785f':'#ffc460')
+  if(remaining<1250&&Math.floor(time/150)%2)rect(h.x*32,h.y*32+25,32,4,'#ff896f')
+ }
  for(let n of gems){
  let u=n%21*32+6,v=Math.floor(n/21)*32+5+Math.round(2*Math.sin(ms/280+n))
  glow(u+10,v+10,'#03ffdc48')
