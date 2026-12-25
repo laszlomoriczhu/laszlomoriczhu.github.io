@@ -68,8 +68,12 @@ figcaption,b,em{display:block;font-style:normal;overflow:hidden;text-overflow:el
 @media(max-width:500px){.ticket{padding:10px;gap:6px}#lobby h2{font-size:23px}}
 
 @media(max-width:820px){header>div{display:flex;flex-wrap:wrap;justify-content:center;gap:3px}header strong{flex-shrink:0}header button{font-size:12px;padding:7px}}
+
+#voicePicker{width:100%;font-size:15px}
+#testVoice{margin:0 10px 8px 0;color:#ffdd91}
+@media(max-width:980px){header{flex-wrap:wrap;justify-content:center;gap:6px}header>div{display:flex;flex-wrap:wrap;justify-content:center;gap:4px}header button{font-size:12px;padding:7px}}
 </style>
-<header><strong>✦ Betűfény</strong><div><button id="awake" title="Képernyő ébren tartása aktív ablakban">Ébren tartás</button> <button id="sound">Hang be</button> <button id="help">Szabályok</button> <button id="home" hidden>Menü</button></div></header>
+<header><strong>✦ Betűfény</strong><div><button id="awake" title="Képernyő ébren tartása aktív ablakban">Ébren tartás</button> <button id="hostVoice">Műsorvezető</button> <button id="sound">Hang be</button> <button id="help">Szabályok</button> <button id="home" hidden>Menü</button></div></header>
 <main id="setup">
 <article><div class="tag">CSALÁDI VETÉLKEDŐ</div><h1>Betűfény</h1><canvas width="900" height="900" id="preview"></canvas></article>
 <section><h2>Ki játszik ma?</h2><p>A portréra kattintva választhatsz karaktert.</p>
@@ -766,13 +770,7 @@ function tone(freq,duration=.08){
  if(!audio||!sound)return;
  let o=audio.createOscillator(),g=audio.createGain();o.connect(g).connect(audio.destination);o.frequency.value=freq;g.gain.value=.07;g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+duration);o.start();o.stop(audio.currentTime+duration)
 }
-function speak(s){
- if(!sound||!window.speechSynthesis)return;
- const voice=speechSynthesis.getVoices().find(v=>/^hu/i.test(v.lang));if(!voice)return;
- speechSynthesis.cancel();let u=new SpeechSynthesisUtterance(s);u.lang='hu-HU';u.voice=voice;speechSynthesis.speak(u)
-}
-window.speechSynthesis?.getVoices();
-$('#sound').onclick=()=>{sound=!sound;$('#sound').textContent=sound?'Hang be':'Hang ki';if(!sound)window.speechSynthesis?.cancel()};
+$('#sound').onclick=()=>{sound=!sound;$('#sound').textContent=sound?'Hang be':'Hang ki';if(!sound)presenter.stop()};
 const slots=[];
 function portrait(parent,id){
  let cv=el('canvas');cv.width=404;cv.height=452;parent.replaceChildren(cv);return actor(cv,id)
@@ -811,11 +809,11 @@ $('#start').onclick=()=>{
  players.forEach((p,i)=>{let fig=p.fig=el('figure');teams[i<Math.ceil(players.length/2)?0:1].append(fig);p.actor=portrait(fig,p.id);let caption=el('figcaption',p.name+(p.bot?' • gép':''));caption.append(p.score=el('b'),p.totalLabel=el('em'));fig.append(caption)});
  round=0;limit=+$('#rounds').value;newRound()
 };
-function menu(){studio('off');clearTimeout(timer);cancelAnimationFrame(animation);window.speechSynthesis?.cancel();document.querySelectorAll('.team').forEach(t=>t.replaceChildren());$('#setup').hidden=false;$('#show').hidden=$('#home').hidden=true}
+function menu(){studio('off');clearTimeout(timer);cancelAnimationFrame(animation);presenter.stop();document.querySelectorAll('.team').forEach(t=>t.replaceChildren());$('#setup').hidden=false;$('#show').hidden=$('#home').hidden=true}
 $('#home').onclick=()=>{modal('Kilépsz a játékból?');content.append(el('p','Az aktuális játék eredménye elvész.'));let b=el('button','Kilépés');b.onclick=()=>{dialog.close();menu()};content.append(b)};
 function newRound(){
  [category,answer]=drawPuzzle();used=new Set();turn=round++%players.length;
- $('#category').textContent=round+' / '+limit+'　✦　'+category;players.forEach(p=>{p.cash=0;p.actor.choose(0)});board();paint('#wheel',angle);ready();speak('Következik a '+round+'. forduló. '+category)
+ $('#category').textContent=round+' / '+limit+'　✦　'+category;players.forEach(p=>{p.cash=0;p.actor.choose(0)});board();paint('#wheel',angle);ready();presenter.start()
 }
 function hidden(set){return [...answer].some(l=>set.includes(l)&&!used.has(l))}
 function ready(){studio('wide');
@@ -832,7 +830,7 @@ function ready(){studio('wide');
  action(cost?'Magánhangzó · 200 Ft':'Ingyenes magánhangzó',()=>pick(vowels,cost)).disabled=p.cash<cost||!hidden(vowels);
  action('Megfejtés',solve)
 }
-function spin(){studio('spin');
+function spin(){studio('spin');presenter.spin();
  say('Pörög a kerék…');let target=Math.floor(Math.random()*sectors.length),end=angle+4*tau+((tau-target*step-angle%tau+tau)%tau),start=performance.now(),tick=-1;
  function frame(now){
  let f=Math.min(1,Math.max(0,(now-start)/3150)),a=angle+(end-angle)*(1-(1-f)**3);
@@ -843,7 +841,7 @@ function spin(){studio('spin');
  }animation=requestAnimationFrame(frame)
 }
 function pick(set,value){studio('letters');
- let p=players[turn],buy=set===vowels;
+ let p=players[turn],buy=set===vowels;presenter.pick(buy,value);
  say((buy?'Válassz magánhangzót':money(value)+' • Válassz mássalhangzót')+'!');
  if(p.bot){
  const order=buy?'EAOÁIÉÖÜUÓŐÍÚŰ':'TLNRKSMGZBHVDJPFYCWXQ';
@@ -855,28 +853,141 @@ function pick(set,value){studio('letters');
 }
 function guess(l,buy,value){
  used.add(l);let count=answer.split(l).length-1,p=players[turn];p.cash+=buy?-value:count*value;board(l);
- if(!hidden(vowels+cons))return win();
- reaction(!!count,l+' • '+(count?count+' találat!'+(buy?'':' +'+money(value*count)):'Nincs ilyen betű.'))
+ if(!hidden(vowels+cons))return win(l);
+ reaction(!!count,presenter.letter(l,false)+' • '+(count?count+' találat!'+(buy?'':' +'+money(value*count)):'Nincs ilyen betű.'),l,count,buy?0:value*count)
 }
-function reaction(ok,msg){studio('react');
- let p=players[turn];p.actor.choose(ok?1:2);refresh();say(msg);tone(ok?880:160,.34);speak(msg);
+function reaction(ok,msg,l,count,earned){studio('react');
+ let p=players[turn];p.actor.choose(ok?1:2);refresh();say(msg);tone(ok?880:160,.34);presenter.reaction(ok,msg,l,count,earned);
  later(()=>{p.actor.choose(0);if(!ok)turn=(turn+1)%players.length;ready()},1900)
 }
-function solve(){studio('letters');
+function solve(){studio('letters');presenter.solve();
  say('Mi a megfejtés?');let input=el('input');input.placeholder='A teljes szöveg ékezet nélkül is jó';controls.append(input);
  function submit(){if(!input.value.trim())return;const norm=s=>s.toLocaleUpperCase('hu').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[\s.,!?-]/g,'');if(norm(input.value)===norm(answer))win();else reaction(false,'Sajnos nem ez a megfejtés.')}
  input.onkeydown=e=>{if(e.key==='Enter')submit()};action('Beküldés',submit,'gold');action('Vissza',ready);input.focus()
 }
-function win(){studio('win');
- let p=players[turn];p.actor.choose(1);board('',true);p.cash+=1000;p.total+=p.cash;refresh();say(p.name+' nyerte a fordulót! +'+money(p.cash));speak('Helyes megfejtés! '+answer);tone(1046,.6);
+function win(l){studio('win');
+ let p=players[turn];p.actor.choose(1);board('',true);p.cash+=1000;p.total+=p.cash;refresh();say(p.name+' nyerte a fordulót! +'+money(p.cash));presenter.win(l);tone(1046,.6);
  if(round<limit)action('Következő forduló',newRound,'gold');else action('Végeredmény',finish,'gold')
 }
 function finish(){studio("wide");
  const best=Math.max(...players.map(p=>p.total)),winners=players.filter(p=>p.total===best);
  players.forEach(p=>p.actor.choose(p.total===best?1:0));
  say((winners.length>1?'Holtverseny':'Győztes')+' • '+winners.map(p=>p.name).join(', ')+' • '+money(best));
- action('Új játék',menu,'gold')
-}</script><script>(()=>{
+ presenter.finish(winners,best);action('Új játék',menu,'gold')
+}</script><script>// Hungarian presenter. All speech is issued on the host device.
+const presenter=(()=>{
+ const examples={
+ A:['a','Anna'],Á:['á','Ádám'],B:['bé','Béla'],C:['cé','Cecília'],D:['dé','Dénes'],
+ E:['e','Erika'],É:['é','Éva'],F:['ef','Ferenc'],G:['gé','Gábor'],H:['há','Hanna'],
+ I:['i','Ilona'],Í:['hosszú í','Írisz'],J:['jé','József'],K:['ká','Katalin'],L:['el','László'],
+ M:['em','Margit'],N:['en','Nóra'],O:['o','Ottó'],Ó:['hosszú ó','Óbuda'],
+ Ö:['ö','Ödön'],Ő:['hosszú ő','Őrség'],P:['pé','Péter'],Q:['kú','Quebec'],
+ R:['er','Róbert'],S:['es','Sándor'],T:['té','Tamás'],U:['u','Ubul'],Ú:['hosszú ú','Újpest'],
+ Ü:['ü','Üllő'],Ű:['hosszú ű','Űrhajó'],V:['vé','Viktor'],W:['dupla vé','Walter'],
+ X:['iksz','Xavér'],Y:['ipszilon','Y'],Z:['zé','Zoltán']
+ };
+ function letter(l,spoken=true){
+ const [soundName,example]=examples[l];
+ return (spoken?soundName:l)+', mint '+(spoken&&l==='Y'?'ipszilon':example)
+ }
+ const synth=window.speechSynthesis,button=$('#hostVoice');
+ let level='live',preferred='',voices=[],current=null,queue=[],watchdog;
+ try{preferred=localStorage.getItem('bf.voice')||'';level=localStorage.getItem('bf.commentary')||'live'}catch{}
+ function chosen(){return voices.find(v=>v.voiceURI===preferred)||voices.find(v=>v.localService)||voices[0]}
+ function status(){
+ button.textContent=level==='off'?'Műsorvezető ki':'Műsorvezető';
+ const picker=$('#voicePicker');if(!picker)return;
+ const voice=chosen();picker.replaceChildren();
+ for(const v of voices)picker.add(new Option(v.name,v.voiceURI,false,v===voice));
+ picker.hidden=!voice;$('#testVoice').disabled=!voice||!sound;
+ $('#voiceNote').textContent=!voice?'Nem található magyar beszédhang. Ellenőrizd az eszköz magyar beszédhangjait, vagy próbáld ki az Edge böngészőt.':!sound?'A hangpróbához kapcsold be a játék hangját.':voice.localService?'A magyar hang ezen az eszközön szólal meg.':'Ez a hang online szolgáltatást használhat.';
+ }
+ function refreshVoices(){voices=(synth?.getVoices()||[]).filter(v=>/^hu(?:[-_]|$)/i.test(v.lang));status();pump()}
+ function stop(){queue=[];current=null;clearTimeout(watchdog);synth?.cancel()}
+ function pump(){
+ if(current||!queue.length||!sound||!chosen())return;
+ const item=queue.shift();
+ if(Date.now()>item.until){pump();return}
+ const u=new SpeechSynthesisUtterance(item.text);
+ current=u;u.lang='hu-HU';u.voice=chosen();u.rate=1.04;
+ function done(e){
+ if(current!==u)return;
+ current=null;clearTimeout(watchdog);
+ if(e?.type==='error'&&$('#voiceNote'))$('#voiceNote').textContent='Nem sikerült lejátszani ezt a hangot. Próbálj másikat választani.';
+ setTimeout(pump,40)
+ }
+ u.onend=u.onerror=done;
+ watchdog=setTimeout(()=>{if(current===u){done();synth.cancel()}},Math.max(9000,item.text.length*130));
+ try{synth.speak(u)}catch{done({type:'error'})}
+ }
+ function say(text,kind='main'){
+ if(!synth||!sound||(kind!=='test'&&level==='off'))return;
+ if(kind==='extra'&&(level!=='live'||current||queue.length))return;
+ if(!voices.length)refreshVoices();
+ if(!voices.length)queue=[];
+ queue.push({text,until:Date.now()+(voices.length?18000:4000)});pump()
+ }
+ const last=new Map();
+ function line(k,...lines){
+ const other=lines.map((_,i)=>i).filter(i=>i!==last.get(k));
+ const i=other[Math.floor(Math.random()*other.length)]??0;
+ last.set(k,i);return lines[i]
+ }
+ function start(){
+ const n=players[turn].name;
+ const intro=round===1?line('intro','Kezdődjön a játék!','Köszöntök mindenkit a Betűfényben!','Készen álltok? Indulunk!'):round===limit?'Jön az utolsó forduló!':'Jön a '+['','első','második','harmadik','negyedik','ötödik'][round]+' forduló!';
+ say(intro+' '+line('topic','A kategória: ','A témánk: ','A következő kategóriánk: ')+category+'. '+line('first',n+', te kezdesz!',n+', tiéd az első lépés!',n+', rajtad a sor!'))
+ }
+ function spin(){
+ const n=players[turn].name;
+ say(line('spin','Pörög a kerék!','Vajon hol áll meg?',n+', drukkolunk!','Nézzük a kereket!','Most egy nagyot kérünk!'),'extra')
+ }
+ function pick(buy,value){
+ if(buy){say(value?line('buy','Melyik magánhangzó legyen?','Jöhet egy magánhangzó!',players[turn].name+', mit kérsz?'):'A magánhangzó most ingyen van!','extra');return}
+ say(value+' forint! '+(value>=1000?'Ez már szép összeg!':line('pick','Melyik betűt kéred?','Jöhet egy mássalhangzó!','Mit választasz?')),'extra')
+ }
+ function reaction(ok,reason,l,count,earned){
+ const n=players[turn].name,next=players[(turn+1)%players.length].name;
+ let phrase='';
+ if(l){
+ phrase=letter(l)+'. ';
+ if(!count)phrase+=line('miss','Ilyen most nincs a táblán.',n+', ez sajnos nem talált.','Ez a betű most kimaradt.','Sajnos egy sem volt.');
+ else if(earned>=2000)phrase+=line('jackpot',n+', '+count+' találat, '+earned+' forint!',earned+' forint egyetlen betűvel!','Ez megérte, '+n+'! Plusz '+earned+' forint!');
+ else if(count===1)phrase+=line('hit','Egy találat!',n+', ez talált!','Megvan! Egyet mutatunk.','Szép volt, '+n+'!');
+ else phrase+=line('multi',count+' is van belőle!',n+', ez '+count+' találat!',count+' helyen is ott van!','Remek, '+count+' darab!');
+ }else if(reason.startsWith('Csőd'))phrase=line('bankrupt','Ajaj, csőd!','Csőd! '+n+', ez most nem volt szerencsés.','Sajnos csődöt mutat a kerék.');
+ else if(reason.startsWith('Passz'))phrase=line('pass','Passz!','Most kimaradsz, '+n+'.','A kerék most passzt mutat.');
+ else phrase=line('wrong',n+', sajnos nem ez a megoldás.','Jó próbálkozás, de nem talált.','Ez most nem stimmel, '+n+'.');
+ if(!ok)phrase+=' '+(players.length===1?'Próbáld újra, '+n+'!':line('turn',next+', te jössz!',next+', rajtad a sor!',next+', most te következel!','Most te jössz, '+next+'!'));
+ say(phrase)
+ }
+ function solve(){let n=players[turn].name;say(line('solve',n+', halljuk a megfejtést!',n+', mi a tipped?','Vajon megvan a megoldás, '+n+'?'),'extra')}
+ function win(l){
+ const p=players[turn],n=p.name;
+ say((l?letter(l)+'. ':'')+line('win','Bravó, '+n+'!',n+', tökéletes megfejtés!','Nagy tapsot kérek, '+n+'!')+' '+answer.toLocaleLowerCase('hu')+'. '+p.cash+' forint a jutalmad!')
+ }
+ function finish(winners,best){
+ const list=winners.map(p=>p.name);
+ const result=list.length===1?line('final','A játék győztese '+list[0]+'!','Gratulálok, '+list[0]+', te nyertél!'): 'Holtverseny! '+list.slice(0,-1).join(', ')+' és '+list.at(-1)+' együtt nyertek!';
+ say(result+' A végeredmény '+best+' forint.')
+ }
+ button.onclick=()=>{
+ modal('Műsorvezető');
+ const levelSelect=el('select'),picker=el('select'),test=el('button','Hangpróba'),note=el('p');
+ for(let [v,t] of [['live','Beszédes'],['short','Visszafogott'],['off','Kikapcsolva']])levelSelect.add(new Option(t,v,false,level===v));
+ picker.id='voicePicker';picker.setAttribute('aria-label','Magyar hang');test.id='testVoice';note.id='voiceNote';
+ const label=el('label','Kommentár');label.append(levelSelect);
+ function save(){stop();level=levelSelect.value;preferred=picker.value;try{localStorage.setItem('bf.voice',preferred);localStorage.setItem('bf.commentary',level)}catch{}status()}
+ levelSelect.onchange=picker.onchange=save;
+ test.onclick=()=>{
+ stop();const n=slots.find(s=>s.kind.value==='Ember');
+ say((n?.name.value.trim()||'Laci')+', te következel! '+['L','K','Y'].map(l=>letter(l)+'.').join(' '),'test')
+ };
+ content.append(label,picker,note,test);refreshVoices()
+ };
+ synth?.addEventListener('voiceschanged',refreshVoices);refreshVoices();
+ return {start,spin,pick,reaction,solve,win,finish,stop,letter}
+})();</script><script>(()=>{
  const button=document.querySelector('#awake');
  let wanted=true,lock=null,pending=false;
  const active=()=>wanted&&document.visibilityState==='visible'&&document.hasFocus();
