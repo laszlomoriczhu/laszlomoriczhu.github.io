@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="hu"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#11142b">
+<title>Számvadász</title>
+<style>
+@font-face{font-family:Round;src:url(font.woff2)}
+@font-face{font-family:Round;src:url(fontext.woff2);unicode-range:U+0100-024F}
+*{box-sizing:border-box;user-select:none;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+:root{--bg:#11142b;--panel:#222747;--line:#393f65;--ink:#f7f6ff;--dim:#b8bfdd;--mint:#63f1c2;--gold:#ffda69;--cell:#292f53;--gap:clamp(6px,1.1dvh,12px);--u:min(1vw,.52dvh,5px)}
+.light{--bg:#f4f4ff;--panel:#fff;--line:#d3d5ec;--ink:#202447;--dim:#555c80;--mint:#007953;--gold:#a65000;--cell:#fff}
+body{margin:0;background:radial-gradient(ellipse at 50% 0%,#8c66ff22,transparent 65%),radial-gradient(#888ac218 1px,transparent 1.5px) center/19px 19px,var(--bg);color:var(--ink);font:16px Round,Arial,sans-serif}
+main{width:min(100%,530px);margin:auto;min-height:100dvh;display:flex;flex-direction:column;justify-content:center;gap:var(--gap);padding:max(9px,env(safe-area-inset-top)) 4% max(14px,env(safe-area-inset-bottom));padding-inline:min(4vw,20px)}
+button{cursor:pointer;touch-action:manipulation;font:inherit;color:inherit;background:var(--panel);border:2px solid var(--line);border-radius:16px;display:flex;align-items:center;justify-content:center;gap:7px;min-height:42px}
+button:active{transform:translateY(2px)}
+button:focus-visible{outline:3px solid var(--gold)}
+button[aria-pressed=true]{border-color:var(--mint);background:color-mix(in srgb,var(--mint) 12%,var(--panel));color:var(--mint)}
+header,.row{display:flex;align-items:center;justify-content:space-between;gap:6px}
+header button{width:43px;border-radius:50%}
+.icon{width:23px;height:23px;flex:none}
+.brand{font-size:clamp(23px,6.6vw,36px);letter-spacing:-.05em;display:flex;align-items:center;line-height:1;color:var(--mint)}
+.brand span{color:var(--ink)}
+.brand svg{width:1.55em;height:1.55em;margin-right:4px;transform:rotate(-9deg)}
+h2{font:800 12px Arial,sans-serif;text-transform:uppercase;letter-spacing:1.6px;color:var(--dim);margin:var(--gap) 0 0}
+.grid{display:grid;gap:var(--gap);grid-template-columns:repeat(2,1fr)}
+#modes button{min-height:clamp(41px,6dvh,58px);font-size:clamp(13px,3.8vw,18px)}
+#desc{color:var(--dim);font:600 clamp(12px,3.3vw,15px)/1.3 Arial;text-align:center}
+#maps{grid-template-columns:repeat(3,1fr)}
+#maps button,#levels button{flex-direction:column;gap:3px;padding:5px 0;font-size:clamp(12px,3.4vw,16px)}
+#maps svg{height:clamp(40px,calc(17 * var(--u)),87px);width:95%}
+#levels{grid-template-columns:repeat(5,1fr);gap:4px}
+#levels button{font-size:clamp(10px,2.9vw,14px);border-radius:13px;gap:0}
+#levels strong{font:900 clamp(18px,5.6vw,26px) Arial}
+.primary{border:0;background:#63f1c2;color:#10273a;box-shadow:0 5px #249a83;min-height:clamp(46px,7dvh,64px);font-size:21px;width:100%;margin:5px 0}
+#best{color:var(--gold);font-size:14px;min-height:22px;display:flex;align-items:center;justify-content:center;gap:6px}
+#play{height:100dvh;min-height:0;width:min(100%,800px);padding-inline:max(5px,env(safe-area-inset-left),env(safe-area-inset-right));text-align:center;gap:6px}
+#hud{display:grid;gap:5px}
+#clock{font:900 clamp(23px,4dvh,39px) Arial;letter-spacing:-1px;font-variant-numeric:tabular-nums}
+#lives{color:#ff567c;font:clamp(22px,6vw,32px) Arial}
+#goal{color:var(--dim);font-size:15px;display:flex;align-items:center;justify-content:center;gap:14px}
+#next{font:900 clamp(35px,6dvh,60px) Arial;color:var(--mint)}
+#board{flex:1;min-height:0;min-width:0;touch-action:none;position:relative}
+#board svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+#board text{pointer-events:none}
+#board g{cursor:pointer}
+.done path{fill:var(--paint)}
+.done text{fill:#15172f;text-decoration:underline}
+.bad path{animation:miss .4s}
+.hint path{animation:blink .85s infinite alternate}
+.wave path{animation:shine .42s var(--delay)}
+@keyframes shine{50%{fill:white}}
+@keyframes blink{to{fill:#ffba39;stroke:#ffdd6b;stroke-width:6}}
+@keyframes miss{0%,55%{fill:#ff3259}}
+#foot{color:var(--dim);font-size:15px}
+.track{height:7px;background:var(--line);border-radius:12px;overflow:hidden}
+#bar{height:100%;background:var(--mint)}
+dialog{background:var(--bg);color:var(--ink);border:2px solid var(--line);border-radius:25px;width:min(92%,410px);text-align:center;padding:20px;max-height:90dvh}
+dialog::backdrop{background:#060821ce;backdrop-filter:blur(10px)}
+dialog h3{margin:0 0 14px;font-size:26px;color:var(--mint)}
+dialog button{width:100%;margin-top:10px}
+dialog p{line-height:1.45}
+dialog .row{padding:10px 0;border-bottom:1px solid var(--line)}
+input{width:24px;height:24px;accent-color:#21bd97}
+@media(orientation:landscape) and (max-height:600px){
+#play{display:grid;grid-template-columns:26% 1fr;grid-template-rows:1fr auto;max-width:none}
+#hud header{flex-wrap:wrap;justify-content:center}
+#clock{order:3;width:100%}
+#goal{flex-direction:column}
+#board{grid-area:1/2/3/3;height:100%}
+#home{width:min(96%,850px);display:grid;grid-template-columns:1fr 1fr;align-content:center;column-gap:18px}
+#home header,#home h2:first-of-type,#modes,#desc,#best,#start{grid-column:1}
+#home h2:nth-of-type(2){grid-area:1/2}
+#maps{grid-area:2/2/5/3}
+#home h2:last-of-type{grid-area:5/2}
+#levels{grid-area:6/2}
+}
+@media(max-height:700px){:root{--gap:5px}h2{margin-top:2px}#maps svg{height:8dvh}.brand{font-size:24px}}
+</style></head>
+<body>
+<main id="home">
+<header><button id="stats" aria-label="Statisztika"></button>
+<div class="brand"><svg viewBox="0 0 64 64" aria-hidden="true"><path stroke="#b09bff" stroke-width="12" stroke-linecap="round" d="M41 41L56 56"/><circle cx="26" cy="26" r="22" fill="#63f1c2" stroke="#181831" stroke-width="3"/><circle cx="26" cy="26" r="16" fill="#222747"/><path d="M20 18H32L24 34" stroke="#ffda69" stroke-linecap="round" stroke-linejoin="round" stroke-width="5" fill="none"/><path fill="#ffda69" d="M53 1L56 9L64 12L56 15L53 23L50 15L42 12L50 9Z"/></svg>Szám<span>vadász</span></div>
+<button id="prefs" aria-label="Beállítások"></button></header>
+<h2>Játékmód</h2><div class="grid" id="modes"></div><div id="desc"></div>
+<h2>Pálya</h2><div class="grid" id="maps"></div>
+<h2 id="difficulty">Nehézség</h2><div class="grid" id="levels"></div>
+<div id="best"></div><button id="start" class="primary">Játék indítása ▶</button>
+</main>
+<main hidden id="play"><div id="hud"><header><button id="pause" aria-label="Szünet">❚❚</button><div id="clock"></div><div id="lives"></div></header>
+<div id="goal">Keresd meg! <b id="next"></b></div></div>
+<div id="board"></div><div id="foot"><div class="track"><div id="bar"></div></div><div id="progress"></div></div>
+</main><dialog id="modal"></dialog>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), modal=$('modal');
+const modes=['Időfutam','Visszaszámlálás','Kihívás','Végtelen'], maps=['Klasszikus','Szivárvány','Mozaik','Céltábla','Körmozaik','Méhsejt'], levels=['Könnyű','Normál','Nehéz','Profi','Extrém'];
+const sizes=[15,30,48,60,100], limits=[30,60,90,120,180];
+const icons=['M9 2h6M12 2v3M19 7l2-2M12 9v5l3 1M21 14a9 9 0 1 1-18 0 9 9 0 1 1 18 0','M5 2h14M5 22h14M7 2v4q0 3 5 6-5 3-5 6v4M17 2v4q0 3-5 6 5 3 5 6v4M8 18h8','M14 2L4 14h7l-1 8 10-13h-7z','M12 12C3-4-3 23 8 16L16 8C27 1 21 28 12 12','M4 20v-6h3v6zM11 20V4h3v16zM18 20V9h3v11z','M3 6h4m4 0h10M3 17h10m4 0h4M11 6a2 2 0 1 1-4 0 2 2 0 1 1 4 0M17 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0'];
+const icon=i=>'<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="'+(['#a58aff','#f59759','#ff638b','#38bfa5'][i]||'currentColor')+'" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="'+icons[i]+'"/></svg>';
+$('stats').innerHTML=icon(4);$('prefs').innerHTML=icon(5);
+let cfg={mode:0,map:0,level:1,help:true,sound:true,vibrate:true,light:false,records:{},games:0,hits:0,wins:0};
+try{Object.assign(cfg,JSON.parse(localStorage.szv1))}catch{}
+function save(){try{localStorage.szv1=JSON.stringify(cfg)}catch{}}
+function theme(){document.body.classList.toggle('light',cfg.light);document.querySelector('meta[name=theme-color]').content=cfg.light?'#f4f4ff':'#11142b'}
+theme();
+const key=()=>[cfg.mode,cfg.map,cfg.level].join('-');
+function time(s,precise=false){
+ let t=Math.max(0,Math.floor(s*100)),pad=n=>String(n).padStart(2,'0');
+ return pad(Math.floor(t/6000))+':'+pad(Math.floor(t/100)%60)+(precise?','+pad(t%100):'')
+}
+const score=v=>cfg.mode===3?v+' találat':time(v,true);
+
+// Az oldalak felezőmerőlegeseivel határoljuk le az egyes Voronoi-cellákat.
+function mosaic(points,outline,passes){
+ let polys;
+ for(let k=0;k<=passes;k++){
+ polys=points.map(([x,y])=>{
+ let p=outline;
+ for(let [a,b] of points){
+ let dx=a-x,dy=b-y;
+ if(!dx&&!dy)continue;
+ let q=[],dist=([u,v])=>(u-(x+a)/2)*dx+(v-(y+b)/2)*dy;
+ for(let i=0;i<p.length;i++){
+ let A=p[i],B=p[(i+1)%p.length],d=dist(A),e=dist(B);
+ if(d<=0)q.push(A);
+ if((d>0)!=(e>0))q.push(A.map((v,j)=>v+(B[j]-v)*d/(d-e)))
+ }
+ p=q
+ }
+ return p
+ });
+ points=polys.map(p=>{
+ let x=0,y=0,s=0;
+ p.forEach(([a,b],i)=>{let [c,d]=p[(i+1)%p.length],w=a*d-b*c;s+=w;x+=(a+c)*w;y+=(b+d)*w});
+ return [x/(3*s),y/(3*s)]
+ })
+ }
+ return polys.map((p,i)=>[p,...points[i]])
+}
+const seq=(n,f)=>Array.from({length:n},(_,i)=>f(i)),tau=2*Math.PI;
+function geometry(type,l,mini){
+ let n=sizes[l],c=[3,5,6,6,10][l],r=n/c;
+ if(mini){n=9;c=r=3}
+ let W=c*100,H=r*100,cells=[];
+ if(type===3||type===4){
+ let rings=mini?[6,10]:[[5,9],[7,10,12],[6,10,14,17],[7,12,17,23],[7,11,15,19,22,25]][l];
+ let R=type===3?rings.length*100+57:Math.sqrt(n/Math.PI)*100;
+ W=H=2*R;
+ let at=(rad,t)=>[R+rad*Math.cos(t),R+rad*Math.sin(t)];
+ if(type===4){
+ let seeds=seq(n,i=>at(R*Math.sqrt((i+.5)/n),i*2.39996));
+ cells=mosaic(seeds,seq(128,i=>at(R,i*tau/128)),3)
+ }else{
+ cells.push([seq(72,i=>at(57,tau*i/72)),R,R]);
+ rings.forEach((count,j)=>{
+ let a=57+j*100,b=a+100;
+ for(let i=0;i<count;i++){
+ let angle=k=>tau*(i+k/12)/count-Math.PI/2;
+ cells.push([[...seq(13,k=>at(b,angle(k))),...seq(13,k=>at(a,angle(12-k)))],...at(a+48,angle(6))])
+ }
+ })
+ }
+ }else if(type===5){
+ W+=50;H=(r-1)*86.60254+116;
+ cells=seq(n,i=>{
+ let j=Math.floor(i/c),x=50+i%c*100+j%2*50,y=58+j*86.60254;
+ return [seq(6,k=>[x+57.735*Math.sin(k*tau/6),y+57.735*Math.cos(k*tau/6)]),x,y]
+ })
+ }else{
+ let centers=seq(n,i=>[50+i%c*100,50+Math.floor(i/c)*100]);
+ if(type===2)cells=mosaic(centers.map(p=>p.map(x=>x+60*(Math.random()-.5))),[[0,0],[W,0],[W,H],[0,H]],1);
+ else cells=centers.map(([x,y])=>[[[x-50,y-50],[x+50,y-50],[x+50,y+50],[x-50,y+50]],x,y])
+ }
+ return {W,H,cells}
+}
+function draw(type,l,mini=false){
+ let {W,H,cells}=geometry(type,l,mini),nums=seq(cells.length,i=>i+1);
+ if(!mini)for(let i=nums.length-1;i;i--){let j=Math.floor(Math.random()*(i+1));[nums[i],nums[j]]=[nums[j],nums[i]]}
+ let colors=['#a699ff','#ff7e9a','#61e8cb','#ffbf67','#74c8ff','#f4ce66'];
+ return '<svg viewBox="-2 -2 '+(W+4)+' '+(H+4)+'" xmlns="http://www.w3.org/2000/svg">'+cells.map(([points,x,y],i)=>{
+ let num=nums[i],fill=mini?(type===1?colors[i%6]:[colors[type],colors[type]+'b0',colors[type]+'de'][(i*7+Math.floor(i/3))%3]):type===1?'hsl('+(x/W*130+y/H*195+320)+' 68% 80%)':'var(--cell)';
+ let size=num===100?33:46;
+ // A felirat befoglaló téglalapja minden éltől beljebb marad.
+ points.forEach(([a,b],j)=>{
+ let [u,v]=points[(j+1)%points.length],dx=u-a,dy=v-b;
+ if(Math.hypot(dx,dy)>.01)size=Math.min(size,(Math.abs(dx*(y-b)-dy*(x-a))-3*Math.hypot(dx,dy))/(.43*Math.abs(dx)+.30*String(num).length*Math.abs(dy)))
+ });
+ let label=mini?(type===0?[4,9,2,7,5,1,3,8,6][i]:''):num;
+ return '<g data-n="'+num+'" style="--paint:hsl('+((num*137.508+20)%360)+' 84% 71%);--delay:'+Math.round(x/W*340)+'ms"><path d="M'+points.map(p=>p.map(z=>z.toFixed(2)).join(',')).join('L')+'Z" fill="'+fill+'" stroke="var(--bg)" stroke-width="'+(mini?8:3)+'" stroke-linejoin="round"/>'+(label?'<text x="'+x+'" y="'+y+'" dy=".35em" text-anchor="middle" fill="'+(mini||type===1?'#191930':'var(--ink)')+'" font-family="Arial" font-weight="900" font-size="'+(mini?60:size)+'">'+label+'</text>':'')+'</g>'
+ }).join('')+'</svg>'
+}
+function options(id,field,labels,render){
+ $(id).innerHTML=labels.map((v,i)=>'<button>'+render(v,i)+'</button>').join('');
+ [...$(id).children].forEach((el,i)=>el.onclick=()=>{cfg[field]=i;save();refresh()})
+}
+options('modes','mode',modes,(v,i)=>icon(i)+v);
+options('maps','map',maps,(v,i)=>draw(i,0,true)+v);
+options('levels','level',levels,(v,i)=>'<strong>'+sizes[i]+'</strong>'+v);
+function refresh(){
+ for(let [id,val] of [['modes',cfg.mode],['maps',cfg.map],['levels',cfg.level]])
+ [...$(id).children].forEach((b,i)=>b.setAttribute('aria-pressed',i===val));
+ let l=cfg.level;
+ $('desc').textContent=['Keresd a számokat 1-től '+sizes[l]+'-ig, minél gyorsabban!',limits[l]+' másodperced van mind a '+sizes[l]+' számra.', '5 kör, egyre kevesebb idő számonként.', '30 mp-ről indulsz. Minden találat +2 mp.'][cfg.mode];
+ $('difficulty').textContent=cfg.mode===2?'Kezdő szint':'Nehézség';
+ let b=cfg.records[key()]?.best;
+ $('best').textContent=b!=null?'★ Egyéni rekord · '+score(b):'♥ ♥ ♥  ·  3 élet';
+}
+refresh();
+
+let audio,run=null;
+function tone(freq,duration=.09){
+ if(!cfg.sound)return;
+ try{
+ audio??=new AudioContext();audio.resume();
+ let o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime;
+ o.connect(g).connect(audio.destination);o.frequency.value=freq;
+ g.gain.setValueAtTime(.085,t);g.gain.exponentialRampToValueAtTime(.001,t+duration);
+ o.start();o.stop(t+duration)
+ }catch{}
+}
+function popup(title,body,actions){
+ modal.innerHTML='<h3>'+title+'</h3>'+body;
+ actions.forEach(([text,fn],i)=>{
+ let b=document.createElement('button');b.textContent=text;if(!i)b.className='primary';
+ b.onclick=()=>{modal.close();fn?.()};modal.append(b)
+ });
+ if(!modal.open)modal.showModal()
+}
+modal.oncancel=e=>{if(run)e.preventDefault()};
+function settings(){
+ popup('Beállítások',[['help','Segítség 5 mp után'],['light','Világos téma'],['sound','Hanghatások'],['vibrate','Rezgés']].map(([id,v])=>'<label class="row">'+v+'<input type="checkbox" id="'+id+'" '+(cfg[id]?'checked':'')+'></label>').join('')+'<p>Érintsd meg a számokat sorban, 1-től kezdve! A tévesztés egy életbe kerül. Ugyanazon a mezőn a gyors ismétlések egy hibának számítanak. Az aláhúzott találatokért nem jár büntetés.</p>',[[run?'Vissza':'Rendben',run?pauseMenu:null]]);
+ modal.querySelectorAll('input').forEach(el=>el.onchange=()=>{cfg[el.id]=el.checked;theme();save()})
+}
+$('prefs').onclick=settings;
+$('stats').onclick=()=>{
+ let rec=cfg.records[key()],history=rec?.history||[],max=Math.max(...history);
+ popup('Statisztika','<div class="row">Befejezett játékok<b>'+cfg.games+'</b></div><div class="row">Győzelmek<b>'+cfg.wins+'</b></div><div class="row">Helyes találatok<b>'+cfg.hits+'</b></div><p>'+[modes[cfg.mode],maps[cfg.map],levels[cfg.level]].join(' · ')+'</p>'+(rec?'<b>Rekord · '+score(rec.best)+'</b><p>Legutóbbi eredmények</p><div style="display:flex;align-items:end;height:75px;gap:4px">'+history.map(v=>'<div style="border-radius:5px;background:var(--mint);flex:1;height:'+Math.max(3,70*v/(max||1))+'px"></div>').join('')+'</div><p>'+history.map(score).join(' · ')+'</p>':'Még nincs rekord ezen a pályán.'),[['Vissza']])
+};
+function home(){
+ run=null;$('play').hidden=true;$('home').hidden=false;refresh()
+}
+function start(){
+ $('home').hidden=true;$('play').hidden=false;tone(490);
+ run={round:0,hits:0,lives:3,elapsed:0,left:30,state:'new'};
+ round()
+}
+$('start').onclick=start;
+function round(){
+ let g=run;
+ g.round++;g.next=1;g.misses={};
+ let l=Math.min(4,cfg.level+(cfg.mode===2?g.round-1:0));
+ g.n=sizes[l];
+ if(cfg.mode===1)g.left=limits[l];
+ if(cfg.mode===2)g.left=Math.ceil(g.n*(2.2-.15*g.round));
+ $('board').innerHTML=draw(cfg.map,l);
+ g.nodes={};$('board').querySelectorAll('g').forEach(el=>g.nodes[el.dataset.n]=el);
+ g.lastHit=g.elapsed;
+ resume()
+}
+function render(){
+ let g=run;
+ $('lives').textContent='♥'.repeat(g.lives)+'♡'.repeat(3-g.lives);
+ $('next').textContent=g.next>g.n?'✓':g.next;
+ $('progress').textContent=(cfg.mode===2?g.round+'. kör / 5  ·  ':cfg.mode===3?g.hits+' találat  ·  ':'')+(g.next-1)+' / '+g.n+'  ·  '+Math.floor(100*(g.next-1)/g.n)+'%';
+ $('bar').style.width=100*(g.next-1)/g.n+'%'
+}
+function tick(){
+ let g=run,now=performance.now(),dt=(now-g.last)/1000;g.last=now;g.elapsed+=dt;
+ if(cfg.mode)g.left-=dt;
+ let display=time(cfg.mode?Math.ceil(g.left):g.elapsed);
+ if($('clock').textContent!==display)$('clock').textContent=display;
+ $('clock').style.color=cfg.mode&&g.left<=5?'#ff567c':'';
+ if(cfg.mode&&g.left<=0){finish(false,'Lejárt az idő!');return false}
+ g.nodes[g.next]?.classList.toggle('hint',cfg.help&&g.elapsed-g.lastHit>=5);
+ return true
+}
+function loop(){if(run?.state==='active'&&tick())run.frame=requestAnimationFrame(loop)}
+function resume(){run.state='active';run.last=performance.now();render();loop()}
+function pauseMenu(){popup('Szünet','<p>'+modes[cfg.mode]+' · '+maps[cfg.map]+'</p>',[['Folytatás',resume],['Beállítások',settings],['Újrakezdés',start],['Főmenü',home]])}
+function pause(){
+ if(run?.state!=='active'||!tick())return;
+ run.state='paused';cancelAnimationFrame(run.frame);pauseMenu()
+}
+$('pause').onclick=pause;
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!modal.open){e.preventDefault();pause()}});
+$('board').addEventListener('pointerdown',e=>{
+ let g=run,el=e.target.closest('g'),n=Number(el?.dataset.n);
+ if(!n||g?.state!=='active'||e.button!==0||n<g.next||!tick())return;
+ if(n!==g.next){
+ let prev=g.misses[n]??-Infinity;g.misses[n]=g.elapsed;
+ if(g.elapsed-prev<=1)return;
+ el.classList.remove('bad');el.getBoundingClientRect();el.classList.add('bad');
+ tone(130,.23);if(cfg.vibrate)navigator.vibrate?.(80);
+ g.lives--;render();if(!g.lives)finish(false,'Elfogytak az életek!');
+ return
+ }
+ el.setAttribute('class','done');tone(430+30*(n%12));
+ g.hits++;g.next++;g.lastHit=g.elapsed;
+ if(cfg.mode===3)g.left+=2;
+ render();
+ if(n===g.n){
+ cancelAnimationFrame(g.frame);g.state='wave';
+ Object.values(g.nodes).forEach(node=>node.classList.add('wave'));
+ [659,830,988].forEach((v,i)=>setTimeout(()=>tone(v,.25),110+i*120));
+ setTimeout(()=>{
+ if(run!==g)return;
+ if(cfg.mode===2&&g.round<5)popup('Sikerült!','<p>Következő kör · '+ (g.round+1)+'/5</p><p>Megmaradt életek száma '+g.lives+'</p>',[['Következő kör',round],['Főmenü',home]]);
+ else if(cfg.mode===3){round();if(document.hidden)pause()}
+ else finish(true,'Megcsináltad!')
+ },800)
+ }
+});
+function finish(win,title){
+ let g=run;g.state='over';cancelAnimationFrame(g.frame);
+ cfg.games++;cfg.hits+=g.hits;if(win)cfg.wins++;
+ let record=false,v=cfg.mode===3?g.hits:g.elapsed;
+ if(win||cfg.mode===3){
+ let rec=cfg.records[key()]??={history:[]};
+ if(rec.best==null||(cfg.mode===3?v>rec.best:Math.floor(v*100)<Math.floor(rec.best*100))){rec.best=v;record=true}
+ rec.history=[...rec.history,v].slice(-10)
+ }
+ save();
+ popup(title,'<p>'+g.hits+' találat · '+time(g.elapsed,true)+'</p>'+(record?'<p style="color:var(--gold)">★ Új egyéni rekord!</p>':''),[['Új játék',start],['Főmenü',home]])
+}
+</script></body></html>

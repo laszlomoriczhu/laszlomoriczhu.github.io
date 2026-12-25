@@ -21,16 +21,12 @@ span:after{content:"";border:8px solid transparent;border-left:12px solid;border
 small{display:block;font-size:.66em;letter-spacing:0}
 @media(max-width:580px){span{justify-content:center;padding:5px 2px}span:after{display:none}a{padding:5px;border-radius:20px}a svg{height:clamp(94px,32vw,148px)}}
 @media(max-width:360px){span{font-size:14px}}
-.wheel{grid-column:1/-1;flex-direction:row;background:#97e3ff;justify-content:center;gap:3%}
-.wheel svg{width:38%;height:clamp(78px,15svh,140px);flex:none}
-.wheel span{width:54%}
 @media(max-height:760px) and (orientation:portrait){
  main{padding:14px 0 20px}
  p{margin:8px 0 14px}
  nav{gap:12px}
  a svg{height:clamp(80px,16svh,122px)}
  span{min-height:44px}
- .wheel svg{height:13svh}
 }
 @media(min-width:581px) and (max-height:870px){
  main{padding:10px 0 16px}
@@ -40,11 +36,10 @@ small{display:block;font-size:.66em;letter-spacing:0}
  a{padding:5px}
  span{min-height:44px;font-size:20px;padding:4px 12px}
  a svg{height:16svh}
- .wheel svg{height:13svh}
 }
 @media(min-width:581px) and (max-height:575px){
  a{flex-direction:row;justify-content:space-around}
- a svg,.wheel svg{width:32%;height:clamp(54px,18svh,100px);flex:none}
+ a svg{width:32%;height:clamp(54px,18svh,100px);flex:none}
  span{width:66%;font-size:16px;justify-content:center;padding:3px}
  span:after{display:none}
  p{display:none}
@@ -87,7 +82,7 @@ small{display:block;font-size:.66em;letter-spacing:0}
 <g id="tower"><path fill="#ffb584" d="M45 121V84L40 78V63H52V71H63V63H75V78L70 84V121Z"/><path d="M57 92v9"/></g><use href="#tower" x="85"/>
 <path fill="#ae625d" d="M86 120V98a14 14 0 0 1 28 0v22Z"/><path d="M99 66v6M36 121H164"/>
 </svg><span>Dragon Castle</span></a>
-<a class="wheel" href="https://laszlomoriczhu.github.io/Betufeny/Betufeny.html">
+<a style="--bg:#97e3ff" href="https://laszlomoriczhu.github.io/Betufeny/Betufeny.html">
 <svg viewBox="0 0 200 140" aria-hidden="true">
 <use href="#shine"/>
 <circle cx="100" cy="73" r="61" fill="#ffcc47"/>
@@ -105,6 +100,16 @@ small{display:block;font-size:.66em;letter-spacing:0}
 <circle cx="100" cy="73" r="14" fill="#fff9e9"/>
 <path d="M86 6H114L100 36Z" fill="#ff845a"/>
 </svg><span><b>Betűfény<small>Szerencsekerék</small></b></span></a>
+<a style="--bg:#90efd8" href="https://laszlomoriczhu.github.io/FindNumber/FindNumber.html">
+<svg viewBox="0 0 200 140" aria-hidden="true">
+<use href="#shine"/>
+<g transform="rotate(-9 96 70)">
+<rect x="44" y="13" width="104" height="104" rx="17" fill="#ad9aff"/>
+<rect x="44" y="9" width="104" height="104" rx="17"/>
+<path d="M96 10v102M45 61h102M65 26l8-5v25m-8 0h16M114 27q1-12 15-6q10 6-14 25h18M63 75q22-10 12 9q13 10-10 14" fill="none" stroke-width="6"/>
+<path d="M141 105l20 22" stroke-width="16"/><path d="M141 105l20 22" stroke="#ff7089" stroke-width="8"/>
+<circle cx="123" cy="85" r="32" fill="#ffda64"/><path d="M112 72h22l-14 27" stroke-width="8" fill="none"/>
+</g></svg><span><b>Számvadász<small>Keresd sorban!</small></b></span></a>
 </nav>
 </main>
 </html>
