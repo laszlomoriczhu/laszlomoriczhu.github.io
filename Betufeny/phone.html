@@ -75,6 +75,15 @@ main{max-width:560px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1
 .tiny #pad button:not(.key),.tiny #pad input{min-height:32px;padding:4px}
 .tiny #puzzle{padding:4px 4px 6px}
 .tiny #board{row-gap:4px}
+
+#board .editable{touch-action:manipulation;cursor:pointer;user-select:none}
+#board .editable.cursor{position:relative;background:#ffca65;color:#25173e;outline:2px solid #fff2ca;z-index:1;box-shadow:0 0 10px #ffb84e}
+#pad .editor{grid-column:1/-1;display:grid;grid-template-columns:48px minmax(0,1fr) 48px 48px;align-items:center;gap:5px}
+#pad .editor.full{display:block}
+#pad .editor input{grid-column:auto}
+body.solving #pad .editor button{background:#39335f;border:1px solid #8a81b4;color:white;font-size:22px;padding:2px;align-self:stretch}
+#pad .editor.full button{display:none}
+.tiny #pad .editor{grid-template-columns:38px minmax(0,1fr) 38px 38px}
 </style>
 <main><div id="info"><h1>✦ Betűfény</h1><div id="notice" role="status">A vezérlő betöltése…</div><div id="path"></div><button hidden id="retry">Újrapróbálás</button>
 <div id="score"></div><section id="puzzle" hidden><div id="category"></div><div id="board"></div></section></div><div id="actions"><p id="msg"></p><div id="pad"></div></div></main>
@@ -197,26 +206,80 @@ function receive(data){
  }}
  const pad=$('#pad');pad.replaceChildren();document.body.classList.toggle('solving',!!data.entry);
  const field=make('input'),help=make('small'),mode=make('button');
- let gaps=true,answer='',submit;
+ let gaps=true,answer='',submit,position=0,whole='';
+ const values=holes.map(()=>'');
+ const editor=make('div'),back=make('button','←'),next=make('button','→'),erase=make('button','⌫');
+ editor.className='editor';
+ const clean=s=>s.normalize('NFC').toLocaleUpperCase('hu').replace(/[^A-ZÁÉÍÓÖŐÚÜŰ]/g,'');
  function update(){
- const letters=field.value.normalize('NFC').toLocaleUpperCase('hu').replace(/[^A-ZÁÉÍÓÖŐÚÜŰ]/g,'');
- const typed=gaps?letters:'';
+ editor.classList.toggle('full',!gaps);
  holes.forEach((tile,i)=>{
- tile.textContent=typed[i]||'_';tile.classList.toggle('empty',!typed[i]);tile.classList.toggle('typed',!!typed[i]);
- tile.classList.toggle('cursor',gaps&&i===typed.length)
+ const letter=gaps?values[i]:'';
+ tile.textContent=letter||'_';
+ tile.classList.toggle('empty',!letter);tile.classList.toggle('typed',!!letter);
+ tile.classList.toggle('cursor',gaps&&position===i);tile.classList.toggle('editable',gaps);
+ if(gaps){
+ tile.tabIndex=0;tile.setAttribute('role','button');
+ tile.setAttribute('aria-label',(i+1)+'. mező, '+(letter||'üres'))
+ }else{tile.removeAttribute('tabindex');tile.removeAttribute('role');tile.removeAttribute('aria-label')}
  });
  let n=0;
- answer=gaps?data.board.replace(/·/g,()=>typed[n++]||''):field.value;
- submit.disabled=gaps?letters.length!==holes.length:letters.length!==data.board.replaceAll(' ','').length;
- field.placeholder=gaps?'Hiányzó betűk':'Teljes megfejtés';
- help.textContent=(gaps?'Csak a hiányzó betűket írd be sorban.':'Írd be vagy diktáld a teljes megfejtést.')+' Ékezet és szóköz nem kell.';
+ answer=gaps?data.board.replace(/·/g,()=>values[n++]):whole;
+ submit.disabled=gaps?values.includes(''):clean(whole).length!==data.board.replaceAll(' ','').length;
+ field.placeholder=gaps?(position+1)+' / '+holes.length+' · Betű':'Teljes megfejtés';
+ if(gaps){field.value=values[position]||'';if(document.activeElement===field)field.select()}
+ help.textContent=gaps?'Koppints egy üres mezőre, vagy lépj a nyilakkal. Ékezet nélkül is jó.':'Írd be vagy diktáld a teljes megfejtést. Ékezet és szóköz nem kell.';
  mode.textContent=gaps?'Inkább a teljes szöveget adom meg':'Csak a hiányzó betűket írom be';
- if(gaps&&letters.length>holes.length)help.textContent='Túl sok betű. A teljes megfejtéshez válts át lent.';
+ }
+ function select(i){
+ if(!gaps)return;
+ position=(i+holes.length)%holes.length;
+ field.focus({preventScroll:true});update()
+ }
+ function remove(previous){
+ if(previous&&!values[position]&&position>0)position--;
+ values[position]='';select(position)
+ }
+ function enter(){
+ if(!gaps){whole=field.value;update();return}
+ const text=clean(field.value);
+ for(const ch of text){
+ values[position]=ch;
+ let following=values.findIndex((v,i)=>!v&&i>position);
+ if(following<0)following=values.indexOf('');
+ if(following<0)break;
+ position=following
+ }
+ update()
  }
  if(data.entry){
+ holes.forEach((tile,i)=>{
+ tile.onpointerdown=e=>{if(gaps)e.preventDefault()};tile.onclick=()=>select(i);
+ tile.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();select(i)}}
+ });
+ for(const [button,label,fn] of [[back,'Előző mező',()=>select(position-1)],[next,'Következő mező',()=>select(position+1)],[erase,'Betű törlése',()=>remove(false)]]){
+ button.setAttribute('aria-label',label);button.onpointerdown=e=>e.preventDefault();button.onclick=fn
+ }
  field.setAttribute('aria-label','Megfejtés');field.autocomplete='off';field.autocapitalize='characters';field.spellcheck=false;field.setAttribute('autocorrect','off');field.enterKeyHint='done';
- field.oninput=update;field.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)field.blur()};
- pad.append(help,field);
+ field.onclick=()=>{if(gaps)field.select()};
+ field.onbeforeinput=e=>{
+ if(!gaps||e.isComposing||!e.cancelable)return;
+ if(e.inputType.startsWith('delete')){e.preventDefault();remove(e.inputType.endsWith('Backward'))}
+ else if(e.inputType==='insertText'&&e.data){e.preventDefault();field.value=e.data;enter()}
+ };
+ field.oninput=e=>{if(!e.isComposing)enter()};
+ field.oncompositionend=()=>{if(gaps&&field.value)enter()};
+ field.onkeydown=e=>{
+ if(e.isComposing)return;
+ if(e.key==='Enter'){field.blur();return}
+ if(!gaps)return;
+ if(['ArrowLeft','ArrowRight','Backspace','Delete'].includes(e.key)){
+ e.preventDefault();
+ if(e.key.startsWith('Arrow'))select(position+(e.key==='ArrowLeft'?-1:1));
+ else remove(e.key==='Backspace')
+ }
+ };
+ editor.append(back,field,next,erase);pad.append(help,editor);
  }
  data.actions.forEach((v,index)=>{
  if(!v)return;const b=make('button',v);
@@ -227,8 +290,7 @@ function receive(data){
  });
  if(data.entry&&submit){
  mode.id='mode';mode.className='secondary';
- let other='';
- mode.onclick=()=>{gaps=!gaps;[field.value,other]=[other,field.value];update();field.focus()};
+ mode.onclick=()=>{gaps=!gaps;field.value=gaps?values[position]:whole;field.focus({preventScroll:true});update()};
  pad.append(mode);update()
  }
 }
