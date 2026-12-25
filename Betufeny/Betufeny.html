@@ -123,7 +123,7 @@ figcaption,b,em{display:block;font-style:normal;overflow:hidden;text-overflow:el
 <div id="stage"><div class="team"></div><div id="disc"><canvas width="900" height="900" id="wheel"></canvas></div><div class="team"></div></div>
 <div id="message" role="status"></div><div id="controls"></div></main>
 <dialog id="dialog"><div id="content"></div><button id="close">Bezárás</button></dialog>
-<script>const gameVersion='1.0';
+<script>const gameVersion='1.1';
 document.title+=' • v'+gameVersion;
 const versionBadge=document.querySelector('#version');
 versionBadge.textContent='v'+gameVersion;
@@ -1101,51 +1101,136 @@ const presenter=(()=>{
  }
  queue.push({text,until:Date.now()+(voices.length?18000:4000)});pump()
  }
- const last=new Map();
- function line(k,...lines){
- const other=lines.map((_,i)=>i).filter(i=>i!==last.get(k));
- const i=other[Math.floor(Math.random()*other.length)]??0;
- last.set(k,i);return lines[i]
+ // Draw every variant once per situation, keeping names and scores current.
+ const bags=new Map();
+ function line(key,...lines){
+ const bag=bags.get(key)||{left:[],last:-1};
+ if(!bag.left.length)bag.left=lines.map((_,i)=>i);
+ const choices=bag.left.length>1?bag.left.filter(i=>i!==bag.last):bag.left;
+ bag.last=choices[Math.floor(Math.random()*choices.length)];
+ bag.left.splice(bag.left.indexOf(bag.last),1);
+ bags.set(key,bag);
+ return lines[bag.last]
  }
  function start(){
- const n=players[turn].name;
- const intro=round===1?line('intro','Kezdődjön a játék!','Köszöntök mindenkit a Betűfényben!','Készen álltok? Indulunk!'):round===limit?'Jön az utolsó forduló!':'Jön a '+['','első','második','harmadik','negyedik','ötödik'][round]+' forduló!';
- say(intro+' '+line('topic','A kategória: ','A témánk: ','A következő kategóriánk: ')+category+'. '+line('first',n+', te kezdesz!',n+', tiéd az első lépés!',n+', rajtad a sor!'))
+ const n=players[turn].name,ordinal=['','első','második','harmadik','negyedik','ötödik'][round];
+ const intro=round===1?line('intro',
+ 'Köszöntök mindenkit a Betűfényben!','Kezdődjön a játék!','Kezdhetjük? Indulunk!',
+ 'Fényeket a táblára, indul a Betűfény!','Jó játékot kívánok mindenkinek!',
+ 'A kerék készen áll. Indulhatunk?','Kezdhetjük a betűvadászatot!','Lássuk az első feladványt!'):
+ round===limit?line('lastRound','Jön az utolsó forduló!','Elérkeztünk a döntő fordulóhoz!',
+ 'Még egy feladvány van hátra!','Most dől el a végeredmény!','Utoljára állunk a kerékhez!'):
+ line('round','Következik a '+ordinal+' forduló!','Máris itt a '+ordinal+' feladvány!',
+ 'Jöhet a '+ordinal+' kör!','Folytatjuk a '+ordinal+' fordulóval!');
+ const topic=line('topic','A kategória','A témánk','A feladvány témája','A mostani kategóriánk','Ezúttal ez a téma');
+ const first=line('first',n+', te kezdesz!',n+', tiéd az első lépés!',n+', rajtad a sor!',
+ 'Tiéd a pálya, '+n+'!','Veled kezdünk, '+n+'!',n+', lássuk az első tippedet!',n+', tiéd a kerék!');
+ say(intro+' '+topic+': '+category+'. '+first)
  }
  function spin(){
  const n=players[turn].name;
- say(line('spin','Pörög a kerék!','Vajon hol áll meg?',n+', drukkolunk!','Nézzük a kereket!','Most egy nagyot kérünk!'),'extra')
+ say(line('spin','Pörög a kerék!','Vajon hol áll meg?',n+', drukkolunk!',
+ 'Nézzük a kereket!','Most egy nagyot kérünk!','Még egy kicsit!','Hajrá, '+n+'!',
+ 'Mit hoz ez a pörgetés?','Csak a csődöt kerüljük el!','Gyerünk, kerék!',
+ 'Jöhet az ezerötszázas?','Na, mit kapunk?',n+', most a keréken a sor!',
+ 'Szép pörgetés!','Szerencsét, '+n+'!','Figyeljük a mutatót!'),'extra')
  }
  function pick(buy,value){
- if(buy){say(value?line('buy','Melyik magánhangzó legyen?','Jöhet egy magánhangzó!',players[turn].name+', mit kérsz?'):'A magánhangzó most ingyen van!','extra');return}
- say(value+' forint! '+(value>=1000?'Ez már szép összeg!':line('pick','Melyik betűt kéred?','Jöhet egy mássalhangzó!','Mit választasz?')),'extra')
+ const n=players[turn].name;
+ if(buy){
+ say(value?line('buy','Melyik magánhangzó legyen?','Jöhet egy magánhangzó!',n+', mit kérsz?',
+ 'Kétszáz forintért melyiket kéred?',n+', melyik magánhangzó hiányzik?',
+ 'Egy magánhangzó sokat segíthet.','Lássuk, melyiket választod!'):
+ line('free','A magánhangzók most ingyen vannak!','Már csak magánhangzó hiányzik!',
+ 'Ezért a betűért már nem kell fizetned.',n+', válassz ingyen magánhangzót!',
+ 'Most nem fogy a pénzed. Melyiket kéred?','Innentől minden magánhangzó ingyenes!'),'extra');
+ return
+ }
+ const prompt=value>=1000?line('high','Ez már szép összeg!',n+', most érdemes jól választani!',
+ 'Minden találat ennyit ér!','Ebből két találat is sokat hozna!',
+ 'Na, melyik betű ér ennyit?','Ezért már érdemes izgulni!'):
+ line('pick','Melyik betűt kéred?','Jöhet egy mássalhangzó!','Mit választasz?',
+ n+', melyik legyen?','Van már tipped?',n+', mondj egy mássalhangzót!',
+ 'Melyiket tegyük a táblára?','Vajon melyikből van több is?','Halljuk a betűt!',n+', mire gondoltál?');
+ say(value+' forint! '+prompt,'extra')
  }
  function reaction(ok,reason,l,count,earned){
  const n=players[turn].name;
  let phrase='';
  if(l){
  phrase=letter(l)+'. ';
- if(!count)phrase+=line('miss','Ilyen most nincs a táblán.',n+', ez sajnos nem talált.','Ez a betű most kimaradt.','Sajnos egy sem volt.');
- else if(earned>=2000)phrase+=line('jackpot',n+', '+count+' találat, '+earned+' forint!',earned+' forint egyetlen betűvel!','Ez megérte, '+n+'! Plusz '+earned+' forint!');
- else if(count===1)phrase+=line('hit','Egy találat!',n+', ez talált!','Megvan! Egyet mutatunk.','Szép volt, '+n+'!');
- else phrase+=line('multi',count+' is van belőle!',n+', ez '+count+' találat!',count+' helyen is ott van!','Remek, '+count+' darab!');
- }else if(reason.startsWith('Csőd'))phrase=line('bankrupt','Ajaj, csőd!','Csőd! '+n+', ez most nem volt szerencsés.','Sajnos csődöt mutat a kerék.');
- else if(reason.startsWith('Passz'))phrase=line('pass','Passz!','Most kimaradsz, '+n+'.','A kerék most passzt mutat.');
- else phrase=line('wrong',n+', sajnos nem ez a megoldás.','Jó próbálkozás, de nem talált.','Ez most nem stimmel, '+n+'.');
+ if(!count)phrase+=line('miss','Ilyen most nincs a táblán.',n+', ez sajnos nem talált.',
+ 'Ez a betű most kimaradt.','Sajnos egy sem volt.','Ebből most egyet sem tudok mutatni.',
+ 'Ezúttal nincs ilyen betű.','Nem bújt el egy sem.',n+', most nem volt szerencséd.',
+ 'Sajnos ez a tipp nem jött be.','Ez a betű hiányzik a feladványból.',
+ 'Ezzel most nem jutottunk előrébb.','Nincs találat. Talán legközelebb!');
+ else if(earned>=2000)phrase+=line('jackpot',n+', '+count+' találat, '+earned+' forint!',
+ earned+' forint egyetlen betűvel!','Ez megérte, '+n+'! Plusz '+earned+' forint!',
+ 'Nagy fogás! Ez '+earned+' forint!',count+' darab! A nyeremény '+earned+' forint!',
+ 'Micsoda választás, '+n+'! Ez '+earned+' forintot hozott!',
+ 'Nagy tapsot kérek! Plusz '+earned+' forint!',earned+' forint! Na, ezt nevezem!');
+ else if(count===1)phrase+=line('hit','Egy találat!',n+', ez talált!','Megvan! Egyet mutatunk.',
+ 'Szép volt, '+n+'!','Ott is van!','Egyetlenegy, de az a tiéd!',
+ 'Pontosan egyet találtunk.',n+', jó nyomon jársz!','Egy mező máris felvillan.',
+ 'Talált! Vajon segít a megfejtésben?','Így van, egyet látok!','Ez bizony ott van!',
+ 'Egy lépéssel közelebb kerültünk.',n+', ezt jól láttad!');
+ else phrase+=line('multi',count+' is van belőle!',n+', ez '+count+' találat!',
+ count+' helyen is ott van!','Remek, '+count+' darab!','Egyszerre '+count+' mező villan fel!',
+ 'Nézd csak, '+n+'! Rögtön '+count+' is lett!',count+' betűt mutatunk. Szép munka!',
+ 'Jó választás! Ebből '+count+' van.',n+', egyszerre '+count+' mezőt fedtél fel!',
+ 'Egyetlen tipp, '+count+' találat!');
+ }else if(reason.startsWith('Csőd'))phrase=line('bankrupt','Ajaj, csőd!',
+ 'Csőd! '+n+', ez most nem volt szerencsés.','Sajnos csődöt mutat a kerék.',
+ 'Jaj, pont a csődön állt meg!','Csőd! Ebben a fordulóban újra nullán állsz.',
+ n+', most a csőd jutott. Fel a fejjel!','Ó, csak egy kicsit kellett volna még fordulnia! Csőd!',
+ 'Amitől tartottunk, az történt. Csőd!');
+ else if(reason.startsWith('Passz'))phrase=line('pass','Passz!','Most kimaradsz, '+n+'.',
+ 'A kerék most passzt mutat.','Passz! A pénzed megmarad.',n+', ezt a pörgetést most elvitte a passz.',
+ 'Ez bizony passz.','Passz! Most nem kérhetünk betűt.','Pont a passzon állt meg!');
+ else phrase=line('wrong',n+', sajnos nem ez a megoldás.','Jó próbálkozás, de nem talált.',
+ 'Ez most nem stimmel, '+n+'.','A megfejtés egyelőre titok marad.',
+ 'Sajnos mást rejt a tábla.','Ezt most nem tudom elfogadni, '+n+'.',
+ 'Nem erre gondoltunk.','Ezt a rejtvényt még nem fejtettük meg.');
  say(phrase)
  }
  function passTurn(){
  const n=players[turn].name,next=players[(turn+1)%players.length].name;
- say(players.length===1?'Próbáld újra, '+n+'!':line('turn',next+', te jössz!',next+', rajtad a sor!',next+', most te következel!','Most te jössz, '+next+'!'));
+ say(players.length===1?line('solo','Próbáld újra, '+n+'!',n+', megint te jössz!',
+ 'Van még lehetőség, '+n+'!','Folytasd bátran, '+n+'!',n+', nézzük a következő tippedet!',
+ 'Sebaj, '+n+', mehetünk tovább!'):line('turn',next+', te jössz!',next+', rajtad a sor!',
+ next+', most te következel!','Most te jössz, '+next+'!',next+', tiéd a lehetőség!',
+ 'Lássuk, mire gondolsz, '+next+'!','Hozzád fordulok, '+next+'!',next+', hogyan folytatod?',
+ 'Átadjuk neked a szót, '+next+'!',next+', mit lépsz?','Tiéd a pálya, '+next+'!',next+', mutasd, mit tudsz!'))
  }
- function solve(){let n=players[turn].name;say(line('solve',n+', halljuk a megfejtést!',n+', mi a tipped?','Vajon megvan a megoldás, '+n+'?'),'extra')}
+ function solve(){
+ const n=players[turn].name;
+ say(line('solve',n+', halljuk a megfejtést!',n+', mi a tipped?','Vajon megvan a megoldás, '+n+'?',
+ 'Figyelünk, '+n+'!',n+', összeállt a kép?','Mit rejt a tábla, '+n+'?',
+ 'Most kiderül, jól gondoltad-e!',n+', szerinted mi a megfejtés?',
+ 'Halljuk, mire jutottál, '+n+'!','Nagy a csend a stúdióban. Figyelünk!'),'extra')
+ }
  function win(l){
  const p=players[turn],n=p.name;
- say((l?letter(l)+'. ':'')+line('win','Bravó, '+n+'!',n+', tökéletes megfejtés!','Nagy tapsot kérek, '+n+'!')+' '+answer.toLocaleLowerCase('hu')+'. '+p.cash+' forint a jutalmad!')
+ const praise=l?letter(l)+'. '+line('complete','Megvan az utolsó betű is, '+n+'!',
+ n+', ezzel teljes a tábla!','Minden betű a helyére került, '+n+'!',
+ 'Az utolsó üres mezőt is felfedted, '+n+'!',n+', kész a feladvány!'):
+ line('win','Bravó, '+n+'!',n+', tökéletes megfejtés!','Nagy tapsot kérek, '+n+'!',
+ 'Így van, '+n+'!',n+', pontosan erre gondoltunk!','Helyes a válasz, '+n+'!',
+ 'Megfejtetted, '+n+'!',n+', telitalálat!','Hibátlan, '+n+'!');
+ const prize=line('prize',p.cash+' forint a jutalmad!','Ezzel '+p.cash+' forintot nyertél!',
+ 'A bónusszal együtt '+p.cash+' forint!',p.cash+' forintot írtunk jóvá!',
+ 'Ez a forduló '+p.cash+' forintot hozott!');
+ say(praise+' '+answer.toLocaleLowerCase('hu')+'. '+prize)
  }
  function finish(winners,best){
- const list=winners.map(p=>p.name);
- const result=list.length===1?line('final','A játék győztese '+list[0]+'!','Gratulálok, '+list[0]+', te nyertél!'): 'Holtverseny! '+list.slice(0,-1).join(', ')+' és '+list.at(-1)+' együtt nyertek!';
+ const list=winners.map(p=>p.name),n=list[0],tied=list.slice(0,-1).join(', ')+' és '+list.at(-1);
+ const result=players.length===1?line('soloEnd','Szép játék volt, '+n+'!',n+', végigjátszottad a vetélkedőt!',
+ 'Gratulálok, '+n+'!',n+', lássuk, mennyit gyűjtöttél!'):
+ list.length===1?line('final','A játék győztese '+n+'!','Gratulálok, '+n+', te nyertél!',
+ 'A mai bajnokunk '+n+'!',n+', te gyűjtötted a legtöbbet!',
+ 'Nagy tapsot a győztesnek! Gratulálok, '+n+'!',n+', tiéd az első hely!'):
+ line('tie','Holtverseny! '+tied+' együtt nyertek!',tied+' osztoznak az első helyen!',
+ 'Több győztesünk is van! '+tied+'!', 'Döntetlen az élen! Gratulálok, '+tied+'!');
  say(result+' A végeredmény '+best+' forint.')
  }
  button.onclick=()=>{
