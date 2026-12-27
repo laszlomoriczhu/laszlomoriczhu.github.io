@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="hu">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#fff7e7">
+<title>Cicarejtvény – Játéksarok</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;color:#302441;background:radial-gradient(#efdcc4 1px,transparent 1.5px) center/19px 19px,#fff7e7;font:700 16px "Trebuchet MS",Arial,sans-serif;min-height:100svh;display:grid;place-items:center;padding: max(10px,env(safe-area-inset-top)) 0 max(14px,env(safe-area-inset-bottom))}
+main{width:min(94vw,530px,max(310px,100svh - 354px));text-align:center;user-select:none;-webkit-user-select:none}
+header,.row,.status,button,a{display:flex;align-items:center;justify-content:center;gap:8px}
+header,.status{justify-content:space-between}
+button,a{border:2.5px solid #302441;border-radius:16px;box-shadow:0 4px #302441;background:#fffefa;color:inherit;font:inherit;cursor:pointer;text-decoration:none;min-height:46px;touch-action:manipulation;padding:0 6px}
+header>*:not(h1){border-radius:50%;width:43px;min-height:43px;font-size:25px}
+h1{font:1000 clamp(26px,7vw,41px)/1.2 "Arial Black",Arial,sans-serif;letter-spacing:-.06em;transform:rotate(-3deg);text-shadow:0 3px #ffc44d;margin:0}
+svg{display:block;width:25px;height:auto;pointer-events:none}
+.status{height:clamp(72px,11svh,106px);position:relative;font-size:clamp(17px,4.7vw,22px);padding:8px 4% 0}
+#mascot{position:absolute;height:86%;bottom:-6%;width:34%;left:33%}
+#mascot svg{height:100%;width:100%}
+#mascot:before,#mascot:after{content:"";position:absolute;bottom:-2%;width:22%;height:25%;border-radius:50% 50% 42% 42%;background:#fff5df;border:2.5px solid;z-index:2;left:15%}
+#mascot:after{left:auto;right:15%}
+#count{display:flex;align-items:center;gap:6px}
+#board{position:relative;background:#fffefa;border:3px solid;border-radius:23px;padding:2.3%;display:grid;grid-template-columns:repeat(var(--n),1fr);grid-auto-rows:1fr;gap:3px;aspect-ratio:1;box-shadow:0 6px,0 12px 20px #59301620;touch-action:none}
+.cell{border:none;border-radius:18%;box-shadow:inset 0 -3px #47234316;min-height:0;padding:0;position:relative}
+.cell svg{position:absolute;width:91%}
+.cell.cross:before,.cell.cross:after{content:"";position:absolute;width:48%;height:9%;background:#392b50a6;border-radius:10px;transform:rotate(45deg)}
+.cell.cross:after{transform:rotate(-45deg)}
+.cell.auto{opacity:.57}
+.cell.bad{outline:3px solid #d7114a;outline-offset:-3px}
+.cell.tip{outline:4px dashed #302441;outline-offset:-4px}
+.row{margin-top:14px;gap:11px}
+.row button{flex:1}
+#tools{margin-top:21px}
+#tools button{font-size:18px;min-height:51px}
+#tools svg{width:32px}
+[aria-pressed=true],.primary{background:#ffcf56}
+button:disabled{color:#8b8295}
+button:enabled:active:not(.cell),a:active{transform:translateY(3px);box-shadow:0 1px #302441}
+@media(hover:hover){button:enabled:hover,a:hover{filter:brightness(.95)}.cell:hover{outline:2px solid #30244188;outline-offset:-2px}}
+@media(min-height:741px) and (orientation:portrait),(min-height:741px) and (min-width:900px){#note{white-space:pre-line}}#note{margin:15px 0 0;min-height:34px;font-size:14px;line-height:17px}
+dialog{background:#fff9ed;color:inherit;width:min(90vw,370px);border:3px solid;border-radius:24px;box-shadow:0 6px;padding:22px;text-align:center}
+dialog::backdrop{background:#24162d88}
+dialog svg{width:82px;margin:auto}
+dialog h2{margin:7px 0}
+dialog p{line-height:1.45;font-weight:500}
+dialog button{width:100%;margin:12px 0 3px}
+@media(max-height:740px),(max-width:380px){main{width:min(94vw,max(295px,100svh - 304px))}h1{font-size:26px}.row{gap:7px;margin-top:11px}.row button{font-size:14px;gap:4px;min-height:42px}.row svg{width:21px}#tools button{min-height:44px}.status{height:66px}#note{font-size:13px;margin-top:11px}}
+@media(orientation:landscape) and (max-height:610px) and (min-width:560px){
+main{display:grid;width:min(96vw,920px);grid-template-columns:min(92svh,49vw) 1fr;gap:0 3%;align-items:center}
+#board{grid-area:1/1/6/2}.status{height:60px}#mascot{bottom:6%}#mascot:before,#mascot:after{display:none}
+.row,#tools,#note{margin-top:5px}.row button{font-size:13px}h1{font-size:24px}}
+@media(max-height:610px) and (orientation:portrait){.status{height:51px}#tools{margin-top:13px}#note{margin-top:8px;font-size:12px;line-height:14px}.row{margin-top:8px}header>*:not(h1){min-height:37px;width:37px}}
+@media(min-height:741px) and (max-width:530px){h1{font-size:clamp(25px,7vw,34px)}}
+</style>
+<main>
+<header><a href="https://laszlomoriczhu.github.io/Games/Games.html" aria-label="Játéksarok" id="home"></a><h1>Cicarejtvény</h1><button id="help" aria-label="Játékszabályok">?</button></header>
+<div class="status"><span id="level"></span><div id="mascot"><svg viewBox="0 0 120 100" aria-hidden="true" fill="#ffad53" stroke="#302441" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+<path d="M13 44Q9 2 17 5Q25 4 41 21Q60 16 79 21Q98 2 104 5Q110 8 107 44C124 80 96 94 60 94S-4 80 13 44Z"/>
+<path fill="#ff9195" stroke="none" d="M20 33L19 14L33 25ZM100 33L101 14L87 25Z"/>
+<path fill="#da672f" stroke="none" d="M45 22q5 24 9-1h12q4 25 9 1Q60 18 45 22M56 21q4 37 8 0"/>
+<path fill="#fff5df" stroke="none" d="M19 80Q19 63 39 62C55 62 49 42 60 42S65 62 81 62Q101 63 101 80Q91 92 60 92T19 80"/>
+<path d="M2 57l18 4M3 73l17-4M118 57l-18 4M117 73l-17-4" stroke-width="3"/>
+<g fill="#302441" stroke="none"><ellipse cx="38" cy="52" rx="6" ry="8"/><ellipse cx="82" cy="52" rx="6" ry="8"/><path d="M54 57Q60 54 66 57Q66 60 60 63Q54 60 54 57"/></g>
+<g fill="white" stroke="none"><circle cx="36" cy="49" r="2"/><circle cx="80" cy="49" r="2"/></g>
+<path d="M50 65Q55 72 60 63Q65 72 70 65" fill="none" stroke-width="3"/>
+<path stroke="#ff8983" stroke-width="6" d="M28 64h7m50 0h7"/>
+</svg></div><span id="count"><svg viewBox="0 0 32 32" fill="#302441"><ellipse cx="5" cy="13" rx="3.5" ry="4.5"/><ellipse cx="12" cy="7" rx="3.5" ry="5"/><ellipse cx="21" cy="7" rx="3.5" ry="5"/><ellipse cx="28" cy="13" rx="3.5" ry="4.5"/><path d="M6 24Q16 3 26 24Q29 32 16 29Q3 32 6 24"/></svg><span id="score"></span></span></div>
+<div id="board" aria-label="Játéktábla"></div>
+<div class="row" id="tools"><button id="cat"><svg viewBox="0 0 120 100" aria-hidden="true" fill="#ffad53" stroke="#302441" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+<path d="M13 44Q9 2 17 5Q25 4 41 21Q60 16 79 21Q98 2 104 5Q110 8 107 44C124 80 96 94 60 94S-4 80 13 44Z"/>
+<path fill="#ff9195" stroke="none" d="M20 33L19 14L33 25ZM100 33L101 14L87 25Z"/>
+<path fill="#da672f" stroke="none" d="M45 22q5 24 9-1h12q4 25 9 1Q60 18 45 22M56 21q4 37 8 0"/>
+<path fill="#fff5df" stroke="none" d="M19 80Q19 63 39 62C55 62 49 42 60 42S65 62 81 62Q101 63 101 80Q91 92 60 92T19 80"/>
+<path d="M2 57l18 4M3 73l17-4M118 57l-18 4M117 73l-17-4" stroke-width="3"/>
+<g fill="#302441" stroke="none"><ellipse cx="38" cy="52" rx="6" ry="8"/><ellipse cx="82" cy="52" rx="6" ry="8"/><path d="M54 57Q60 54 66 57Q66 60 60 63Q54 60 54 57"/></g>
+<g fill="white" stroke="none"><circle cx="36" cy="49" r="2"/><circle cx="80" cy="49" r="2"/></g>
+<path d="M50 65Q55 72 60 63Q65 72 70 65" fill="none" stroke-width="3"/>
+<path stroke="#ff8983" stroke-width="6" d="M28 64h7m50 0h7"/>
+</svg>Cica</button><button id="mark">Jelölés</button></div>
+<div class="row"><button id="undo">Vissza</button><button id="hint">Tipp</button><button id="reset">Újrakezd</button></div>
+<div id="note" role="status"></div>
+</main>
+<dialog id="modal"></dialog>
+<script>
+function generate(level){
+ const n=Math.min(9,5+Math.floor((level-1)/5)), range=Array.from({length:n},(_,i)=>i);
+ const pick=a=>a[Math.floor(Math.random()*a.length)];
+ function place(cols){
+  if(cols.length===n)return cols;
+  let choices=range.filter(x=>!cols.includes(x)&&!(Math.abs(cols.at(-1)-x)<=1));
+  while(choices.length){
+   const x=pick(choices), found=place([...cols,x]);
+   if(found)return found;
+   choices.splice(choices.indexOf(x),1);
+  }
+ }
+ const neighbors=Array.from({length:n*n},(_,i)=>[i-n,i+n,i-1,i+1].filter(j=>j>=0&&j<n*n&&(Math.abs(i-j)===n||Math.floor(i/n)===Math.floor(j/n))));
+ for(;;){
+  const cats=place([]).map((x,r)=>r*n+x), zones=Array(n*n).fill(-1);
+  cats.forEach((v,k)=>zones[v]=k);
+  const edges=cats.map(v=>neighbors[v].slice());
+  const weights=range.map(()=>Math.random()**2+.015);
+  for(let left=n*n-n;left;){
+   const sum=weights.reduce((s,w,k)=>s+(edges[k].length?w:0),0);
+   let t=Math.random()*sum;
+   const k=range.find(k=>edges[k].length&&(t-=weights[k])<=0);
+   const v=edges[k].splice(Math.floor(Math.random()*edges[k].length),1)[0];
+   if(zones[v]>=0)continue;
+   zones[v]=k; left--;
+   edges[k].push(...neighbors[v].filter(j=>zones[j]<0));
+  }
+  const singles=range.filter(k=>zones.indexOf(k)===zones.lastIndexOf(k)).length;
+  if((level===1&&!singles)||singles>Math.max(1,Math.ceil(n/3)-(level-1)%5))continue;
+  const groups=Array.from({length:3*n},()=>[]);
+  const masks=zones.map((k,i)=>{
+   const ids=[Math.floor(i/n),n+i%n,2*n+k];
+   ids.forEach(g=>groups[g].push(i));
+   return ids.reduce((m,g)=>m|1<<g,0);
+  });
+  const blocked=new Uint8Array(n*n);
+  const diag=zones.map((_,i)=>[i-n-1,i-n+1,i+n-1,i+n+1].filter(j=>j>=0&&j<n*n&&Math.abs(i%n-j%n)===1));
+  function count(depth,used){
+   if(depth===n)return 1;
+   let best=n+1,options;
+   for(let g=3*n-1;g>=0;g--)if(!(used&1<<g)){
+    let size=0;
+    for(const i of groups[g])if(!(masks[i]&used)&&!blocked[i]&&++size>=best)break;
+    if(!size)return 0;
+    if(size<best){best=size;options=groups[g];if(best===1)break}
+   }
+   let total=0;
+   for(const i of options)if(!(masks[i]&used)&&!blocked[i]){
+    for(const j of diag[i])blocked[j]++;
+    total+=count(depth+1,used|masks[i]);
+    for(const j of diag[i])blocked[j]--;
+    if(total>1)break;
+   }
+   return total;
+  }
+  if(count(0,0)===1)return {n,cats,zones};
+ }
+}
+const $=id=>document.getElementById(id), board=$('board'), modal=$('modal'), cat=$('mascot').innerHTML;
+for(const [id,d] of Object.entries({
+ home:'M3 11 12 3 21 11M5 10V21H10V15H14V21H19V10',
+ mark:'M6 6L18 18M6 18L18 6',undo:'M9 4L3 10 9 16M3 10H15A5 5 0 0 1 15 20H12',
+ reset:'M4 10A8.3 8.3 0 1 1 5 17M4 4V10H10',hint:'M9 17C9 13 5 13 5 9A7 7 0 1 1 19 9C19 13 15 13 15 17ZM10 21H14'
+}))$(id).insertAdjacentHTML('afterbegin','<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="'+d+'"/></svg>');
+const colors=['#ff9896','#87dccc','#ffda7c','#b9acfa','#88c9ff','#f5a4d5','#b8df79','#ffad69','#acb9ce'];
+const names=['korall','menta','sárga','lila','kék','rózsaszín','zöld','narancs','szürke'];
+let level=1,puzzle,marks,historyList=[],mode=1,tip=-1,ready,worker,drag;
+const key='cicarejtveny-v1';
+try{const saved=JSON.parse(localStorage.getItem(key));if(saved)({level,puzzle,marks}=saved)}catch{}
+function save(){try{localStorage.setItem(key,JSON.stringify({level,puzzle,marks}))}catch{}}
+function start(data){
+ puzzle=data; marks=Array(data.n**2).fill(0);historyList=[];mode=1;init();
+}
+function init(){
+ const {n,zones}=puzzle;
+ board.style.setProperty('--n',n);
+ board.replaceChildren(...zones.map((k,i)=>{
+  const b=document.createElement('button');
+  b.className='cell';b.dataset.i=i;b.style.backgroundColor=colors[k];
+  b.onclick=e=>{if(!e.detail)move(i,mode)};
+  return b;
+ }));
+ $('level').textContent=level+'. pálya';
+ paint();
+ ready=null;
+ try{
+  if(!worker){
+   const url=URL.createObjectURL(new Blob([generate.toString(),'\nonmessage=e=>postMessage(generate(e.data))'],{type:'text/javascript'}));
+   worker=new Worker(url); URL.revokeObjectURL(url);
+   worker.onmessage=e=>ready=e.data;
+  }
+  worker.postMessage(level+1);
+ }catch{}
+}
+function clashes(i,j){
+ const {n,zones}=puzzle,dy=Math.abs(Math.floor(i/n)-Math.floor(j/n)),dx=Math.abs(i%n-j%n);
+ return i!==j&&(!dx||!dy||zones[i]===zones[j]||(dx===1&&dy===1));
+}
+function paint(message='',highlight=-1){
+ const {n,zones}=puzzle,placed=marks.flatMap((m,i)=>m===1?[i]:[]);
+ tip=highlight;
+ let invalid=false;
+ marks.forEach((v,i)=>{
+  const b=board.children[i],blocked=placed.some(j=>clashes(i,j)),bad=v===1&&blocked;
+  invalid||=bad;
+  b.className='cell'+(v===1?(bad?' bad':''):v===2?' cross':blocked?' cross auto':'')+(tip===i?' tip':'');
+  if((v===1)!==!!b.firstChild)b.innerHTML=v===1?cat:'';
+  b.setAttribute('aria-label',(Math.floor(i/n)+1)+'. sor, '+(i%n+1)+'. oszlop, '+names[zones[i]]+', '+(bad?'ütköző cica':v===1?'cica':v===2?'jelölt':blocked?'kizárt':'üres'));
+ });
+ $('score').textContent=placed.length+' / '+n;
+ $('undo').disabled=!historyList.length;
+ $('mark').setAttribute('aria-pressed',mode===2);
+ $('cat').setAttribute('aria-pressed',mode===1);
+ $('note').textContent=message||(invalid?'A pirossal jelölt cicák ütköznek. Egyiket vedd le!':mode===2?'Húzd végig az ujjad a kizárható mezőkön.':'Soronként, oszloponként és színenként 1 cica.\nA cicák átlósan sem érhetnek össze.');
+ save();
+ if(!invalid&&placed.length===n&&!modal.open){
+  drag=null;
+  popup('Minden cica otthon!',level+'. pálya teljesítve. Ügyes voltál!','Következő pálya',()=>{level++;start(ready||generate(level))},true);
+ }
+}
+function popup(title,body,label,action,locked=false){
+ modal.innerHTML=cat+'<h2>'+title+'</h2><p>'+body+'</p><button class="primary">'+label+'</button>'+(locked||!action?'':'<button>Mégse</button>');
+ modal.oncancel=e=>{if(locked)e.preventDefault()};
+ modal.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{modal.close();if(!i)action?.()});
+ modal.showModal();
+}
+function snapshot(){historyList.push(marks.slice());if(historyList.length>150)historyList.shift()}
+function move(i,tool){
+ if(marks[i]===1&&tool===2)return;
+ snapshot();marks[i]=marks[i]===tool?0:tool;paint();
+}
+board.oncontextmenu=e=>e.preventDefault();
+board.onpointerdown=e=>{
+ if(!e.isPrimary||![0,2].includes(e.button))return;
+ const i=+e.target.dataset.i;if(!Number.isInteger(i))return;
+ board.setPointerCapture(e.pointerId);
+ const tool=e.button===2?2:mode;
+ drag=tool===2&&marks[i]!==1?{id:e.pointerId,value:marks[i]===2?0:2}:null;
+ move(i,tool);
+};
+board.onpointermove=e=>{
+ if(drag?.id!==e.pointerId)return;
+ const i=Number(document.elementFromPoint(e.clientX,e.clientY)?.dataset.i);
+ if(Number.isInteger(i)&&marks[i]!==1&&marks[i]!==drag.value){marks[i]=drag.value;paint()}
+};
+board.onlostpointercapture=()=>drag=null;
+$('undo').onclick=()=>{if(historyList.length){marks=historyList.pop();paint()}};
+$('cat').onclick=()=>{mode=1;paint()};
+$('mark').onclick=()=>{mode=2;paint()};
+$('hint').onclick=()=>{
+ const {cats,zones}=puzzle;
+ const wrong=marks.findIndex((v,i)=>v===1&&!cats.includes(i));
+ if(wrong>=0)return paint('Vedd le a cicát a szaggatott keretű mezőről.',wrong);
+ const free=cats.filter(i=>marks[i]!==1);
+ const i=free.find(i=>zones.indexOf(zones[i])===zones.lastIndexOf(zones[i]))??free[0];
+ mode=1;paint('A szaggatott keretű mezőre biztosan kerül cica.',i);
+};
+$('reset').onclick=()=>popup('Újrakezded?','Csak az aktuális pályát ürítjük ki.','Újrakezdem',()=>{snapshot();marks.fill(0);mode=1;paint()});
+$('help').onclick=()=>popup('Hogyan játssz?','Minden sorba, oszlopba és színes területre pontosan egy cica kerüljön. Két cica átlósan sem lehet szomszédos.<br><br>A <b>Cica</b> gombbal helyezhetsz el vagy vehetsz le cicát. A halvány X-ek automatikusan mutatják a kizárt mezőket.<br><br>A <b>Jelölés</b> gombbal vagy jobb egérgombbal saját X-eket húzhatsz. Ismételve törölheted őket.','Értem');
+if(puzzle)init();else start(generate(level));
+</script>
+</html>
