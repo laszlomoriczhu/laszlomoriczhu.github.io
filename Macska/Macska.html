@@ -51,6 +51,7 @@ main{display:grid;width:min(96vw,920px);grid-template-columns:min(92svh,49vw) 1f
 .row,#tools,#note{margin-top:5px}.row button{font-size:13px}h1{font-size:24px}}
 @media(max-height:610px) and (orientation:portrait){.status{height:51px}#tools{margin-top:13px}#note{margin-top:8px;font-size:12px;line-height:14px}.row{margin-top:8px}header>*:not(h1){min-height:37px;width:37px}}
 @media(min-height:741px) and (max-width:530px){h1{font-size:clamp(25px,7vw,34px)}}
+#note.warning{color:#a41639;background:#ffe2dc;border-radius:10px;display:grid;place-items:center}
 </style>
 <main>
 <header><a href="https://laszlomoriczhu.github.io/Games/Games.html" aria-label="Játéksarok" id="home"></a><h1>Cicarejtvény</h1><button id="help" aria-label="Játékszabályok">?</button></header>
@@ -195,7 +196,12 @@ function paint(message='',highlight=-1){
  $('undo').disabled=!historyList.length;
  $('mark').setAttribute('aria-pressed',mode===2);
  $('cat').setAttribute('aria-pressed',mode===1);
- $('note').textContent=message||(invalid?'A pirossal jelölt cicák ütköznek. Egyiket vedd le!':mode===2?'Húzd végig az ujjad a kizárható mezőkön.':'Soronként, oszloponként és színenként 1 cica.\nA cicák átlósan sem érhetnek össze.');
+ // Every generated puzzle has one solution. Manual X marks are only notes.
+ const deadEnd=placed.some(i=>!puzzle.cats.includes(i));
+ const warning=invalid?'A pirossal jelölt cicák ütköznek. Egyiket vedd le!':
+  deadEnd?'Zsákutca! Így nincs megoldás. Kérj tippet!':'';
+ $('note').classList.toggle('warning',deadEnd);
+ $('note').textContent=message||warning||(mode===2?'Húzd végig az ujjad a kizárható mezőkön.':'Soronként, oszloponként és színenként 1 cica.\nA cicák átlósan sem érhetnek össze.');
  save();
  if(!invalid&&placed.length===n&&!modal.open){
   drag=null;
@@ -214,6 +220,8 @@ function move(i,tool){
  snapshot();marks[i]=marks[i]===tool?0:tool;paint();
 }
 board.oncontextmenu=e=>e.preventDefault();
+// Suppress the synthetic click that could hit the newly opened victory dialog.
+board.addEventListener('touchstart',e=>e.preventDefault(),{passive:false});
 board.onpointerdown=e=>{
  if(!e.isPrimary||![0,2].includes(e.button))return;
  const i=+e.target.dataset.i;if(!Number.isInteger(i))return;
@@ -234,13 +242,14 @@ $('mark').onclick=()=>{mode=2;paint()};
 $('hint').onclick=()=>{
  const {cats,zones}=puzzle;
  const wrong=marks.findIndex((v,i)=>v===1&&!cats.includes(i));
+ mode=1;
  if(wrong>=0)return paint('Vedd le a cicát a szaggatott keretű mezőről.',wrong);
  const free=cats.filter(i=>marks[i]!==1);
  const i=free.find(i=>zones.indexOf(zones[i])===zones.lastIndexOf(zones[i]))??free[0];
- mode=1;paint('A szaggatott keretű mezőre biztosan kerül cica.',i);
+ paint('A szaggatott keretű mezőre biztosan kerül cica.',i);
 };
 $('reset').onclick=()=>popup('Újrakezded?','Csak az aktuális pályát ürítjük ki.','Újrakezdem',()=>{snapshot();marks.fill(0);mode=1;paint()});
-$('help').onclick=()=>popup('Hogyan játssz?','Minden sorba, oszlopba és színes területre pontosan egy cica kerüljön. Két cica átlósan sem lehet szomszédos.<br><br>A <b>Cica</b> gombbal helyezhetsz el vagy vehetsz le cicát. A halvány X-ek automatikusan mutatják a kizárt mezőket.<br><br>A <b>Jelölés</b> gombbal vagy jobb egérgombbal saját X-eket húzhatsz. Ismételve törölheted őket.','Értem');
+$('help').onclick=()=>popup('Hogyan játssz?','Minden sorba, oszlopba és színes területre pontosan egy cica kerüljön. Két cica átlósan sem lehet szomszédos.<br><br>A <b>Cica</b> gombbal helyezhetsz el vagy vehetsz le cicát. A halvány X-ek automatikusan mutatják a kizárt mezőket.<br><br>A <b>Jelölés</b> gombbal vagy jobb egérgombbal saját X-eket húzhatsz. Ismételve törölheted őket.<br><br>A <b>Zsákutca</b> jelzés azt jelenti, hogy a lerakott cicákkal már nincs megoldás. A <b>Tipp</b> megmutatja, melyik cicát vedd le. A saját X-ek csak jegyzetek.','Értem');
 if(puzzle)init();else start(generate(level));
 </script>
 </html>
