@@ -113,8 +113,10 @@ figcaption,b,em{display:block;font-style:normal;overflow:hidden;text-overflow:el
 #controls .swap{border-color:#6ce3d6;color:#aefff0;overflow-wrap:anywhere}
 body:has(#show:not([hidden])){--header:0px!important}
 body:not(.live) #category{padding-inline:52px}
+
+#content #restart{color:#ffdc91}#confirmRestart{margin:8px;color:#ffe1dc;background:#782943;border-color:#ffac98}
 </style>
-<header><strong><span>✦ Betűfény</span> <small id="version"></small></strong><div><button id="awake" title="Képernyő ébren tartása aktív ablakban">Ébren tartás</button> <button id="hostVoice">Műsorvezető</button> <button id="sound">Hang be</button> <button id="help">Szabályok</button> <button hidden id="phones">Telefonok</button> <button id="home" hidden>Kilépés</button></div></header>
+<header><strong><span>✦ Betűfény</span> <small id="version"></small></strong><div><button id="awake" title="Képernyő ébren tartása aktív ablakban">Ébren tartás</button> <button id="hostVoice">Műsorvezető</button> <button id="sound">Hang be</button> <button id="help">Szabályok</button> <button hidden id="phones">Telefonok</button> <button id="restart" hidden>Új játék</button> <button id="home" hidden>Kilépés</button></div></header>
 <button id="hamburger" hidden aria-label="Játékmenü" aria-haspopup="dialog" title="Játékmenü"><svg viewBox="0 0 24 24" width="25" height="25" aria-hidden="true"><path d="M3 5h18M3 12h18M3 19h18" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/></svg></button>
 <main id="setup">
 <article><div class="tag">CSALÁDI VETÉLKEDŐ</div><h1>Betűfény</h1><canvas width="900" height="900" id="preview"></canvas></article>
@@ -135,7 +137,7 @@ body:not(.live) #category{padding-inline:52px}
 <div id="stage"><div class="team"></div><div id="disc"><canvas width="900" height="900" id="wheel"></canvas></div><div class="team"></div></div>
 <div id="message" role="status"></div><div id="controls"></div></main>
 <dialog id="dialog"><div id="content"></div><button id="close">Bezárás</button></dialog>
-<script>const gameVersion='1.3';
+<script>const gameVersion='1.4';
 document.title+=' • v'+gameVersion;
 const versionBadge=document.querySelector('#version');
 versionBadge.textContent='v'+gameVersion;
@@ -864,6 +866,18 @@ $('#slots').addEventListener('change',rememberRoster);
 $('#pair').addEventListener('click',rememberRoster);
 const controls=$('#controls'),money=n=>n.toLocaleString('hu-HU')+' Ft';
 let players,turn,round,limit,answer,used,category,timer,animation,angle=0;
+let matchSerial=0;
+function phoneTurn(){
+ if(dialog.open)return -1;
+ if(navigation)return 'all';
+ return players[turn].bot?-1:players[turn].seat
+}
+function matchInfo(){
+ const best=Math.max(...players.map(p=>p.total));
+ return {serial:matchSerial,stage:navigation||'playing',paused:dialog.open,letters:[...used],
+ rows:players.map((p,i)=>({name:p.name,seat:p.seat,bot:p.bot,cash:money(p.cash),total:money(p.total),
+ current:!navigation&&turn===i,won:navigation==='result'?p.total===best:navigation==='round'&&turn===i}))}
+}
 let eventId=0,attemptKey='',restoring=null,networkGame=false,localPhones=false,navigation=false;
 const saveKey='bf.match.2';
 function checkpoint(phase,value=null,next=turn){
@@ -941,7 +955,7 @@ function board(last='',show=false){
 $('#start').onclick=()=>{
  if(window.AudioContext){audio??=new AudioContext();audio.resume();audience.prepare()}
  rememberRoster();toolbar.hidden=true;hamburger.hidden=false;
- $('#setup').hidden=true;$('#show').hidden=$('#home').hidden=false;
+ $('#setup').hidden=true;$('#show').hidden=$('#home').hidden=$('#restart').hidden=false;matchSerial++;
  const teams=document.querySelectorAll('.team');teams.forEach(t=>t.replaceChildren());
  players=slots.filter(s=>s.kind.value!=='Üres').map(s=>({seat:slots.indexOf(s),id:s.id,name:s.name.value.trim()||names[s.id],bot:s.kind.value==='Gép',total:0}));
  sectors[12]=players.length>1?'CSERE':500;
@@ -952,7 +966,7 @@ $('#start').onclick=()=>{
  if(restoring)return recover(restoring);
  round=0;limit=+$('#rounds').value;newRound()
 };
-function menu(){returnToolbar();toolbar.hidden=false;hamburger.hidden=true;hamburger.classList.remove('alert');clearSave();$('#phones').hidden=true;attemptKey='';navigation=false;eventId++;audience.stop();studio('off');clearTimeout(timer);cancelAnimationFrame(animation);presenter.stop();document.querySelectorAll('.team').forEach(t=>t.replaceChildren());$('#setup').hidden=false;$('#show').hidden=$('#home').hidden=true}
+function menu(){returnToolbar();toolbar.hidden=false;hamburger.hidden=true;hamburger.classList.remove('alert');clearSave();$('#phones').hidden=true;attemptKey='';navigation=false;eventId++;audience.stop();studio('off');clearTimeout(timer);cancelAnimationFrame(animation);presenter.stop();document.querySelectorAll('.team').forEach(t=>t.replaceChildren());$('#setup').hidden=false;$('#show').hidden=$('#home').hidden=$('#restart').hidden=true}
 $('#home').onclick=()=>{modal('Kilépsz a játékból?');content.append(el('p','Az aktuális játék eredménye elvész.'));let b=el('button','Kilépés');b.onclick=()=>{dialog.close();menu()};content.append(b)};
 function newRound(){
  navigation=false;
@@ -1050,15 +1064,31 @@ function win(l){studio('win');
  let p=players[turn];p.actor.choose(1);board('',true);p.cash+=1000;p.total+=p.cash;showWin(l)
 }
 function showWin(l){
- attemptKey='';navigation=round===limit?'all':true;checkpoint('won');
+ attemptKey='';navigation='round';checkpoint('won');
  const p=players[turn];refresh();say(p.name+' nyerte a fordulót! +'+money(p.cash));presenter.win(l);tone(1046,.6);
  afterComment(()=>{if(round<limit)action('Következő forduló',newRound,'gold');else action('Végeredmény',finish,'gold')},'ovation')
 }
 function rematch(){
  if(!networkGame&&!localPhones)return menu();
+ restartMatch()
+}
+function restartMatch(){
+ // Invalidate delayed speech, animation, old phone commands and bot moves.
+ eventId++;matchSerial++;attemptKey='';
+ cancelAnimationFrame(animation);clearTimeout(timer);presenter.stop();audience.stop();
  players.forEach(p=>p.total=0);round=0;newRound()
 }
-function finish(){navigation='all';checkpoint('finish');studio("wide");
+$('#restart').onclick=()=>{
+ modal('Új játékot indítasz?');
+ content.append(el('p','Az aktuális feladvány és az összes eddigi nyeremény elvész. Ugyanezekkel a játékosokkal indultok az első fordulóból. A telefonok csatlakoztatva maradnak.'));
+ const cancel=$('#close'),confirm=el('button','Igen, új játékot indítok');
+ cancel.textContent='Mégse';
+ dialog.addEventListener('close',()=>{cancel.textContent='Bezárás'},{once:true});
+ confirm.id='confirmRestart';
+ confirm.onclick=()=>{confirm.disabled=true;dialog.close();restartMatch()};
+ content.append(confirm);cancel.focus()
+};
+function finish(){navigation='result';checkpoint('finish');studio("wide");
  const best=Math.max(...players.map(p=>p.total)),winners=players.filter(p=>p.total===best);
  players.forEach(p=>p.actor.choose(p.total===best?1:0));
  say((winners.length>1?'Holtverseny':'Győztes')+' • '+winners.map(p=>p.name).join(', ')+' • '+money(best));
@@ -3957,7 +3987,7 @@ function gameRelay(room,players,onLink,onStatus=()=>{}){
  function sync(force=false){
  const lobby=$('#show').hidden,person=players?.[turn];
  const buttons=[...controls.querySelectorAll('button')],input=controls.querySelector('input');
- const state={lobby,slots:slots.map(s=>s.name.value||names[s.id]),active:lobby||dialog.open?-1:navigation==='all'?'all':navigation?(seats.find(ready)?.seat??-1):person?.bot?-1:person?.seat,attempt:attemptKey,
+ const state={lobby,slots:slots.map(s=>s.name.value||names[s.id]),active:lobby?-1:phoneTurn(),info:lobby?null:matchInfo(),attempt:attemptKey,
  actions:buttons.map(b=>b.disabled?null:b.textContent),entry:!!input,msg:lobby?'Várakozás az indításra…':$('#message').textContent,
  category:lobby?'':category,round:lobby?'':round+' / '+limit,totals:{},scores:{},board:lobby?'':Array.from($('#board').children,w=>Array.from(w.children,l=>l.textContent||'·').join('')).join(' ')};
  if(!lobby)players.forEach(p=>{state.scores[p.seat]=money(p.cash);state.totals[p.seat]=money(p.total)});
@@ -3967,7 +3997,7 @@ function gameRelay(room,players,onLink,onStatus=()=>{}){
  for(const c of clients){
  const p=c.player;
  if(p?.conn===c){const active=state.active==='all'||p.seat===state.active;
- send(c,{name:p.name,category:state.category,round:state.round,total:state.totals[p.seat]||'',seat:p.seat,score:state.scores[p.seat]||'',msg:state.msg,board:state.board,attempt:p.seat===person?.seat?state.attempt:'',rev,actions:active?state.actions:[],entry:active&&state.entry})}
+ send(c,{name:p.name,info:state.info,category:state.category,round:state.round,total:state.totals[p.seat]||'',seat:p.seat,score:state.scores[p.seat]||'',msg:state.msg,board:state.board,attempt:p.seat===person?.seat?state.attempt:'',rev,actions:active?state.actions:[],entry:active&&state.entry})}
  }
  }
  return {buttons,input,active:state.active}
@@ -3999,7 +4029,7 @@ function gameRelay(room,players,onLink,onStatus=()=>{}){
  }
  return
  }
- if(m.ping){send(c,{pong:true});if(c.relay&&m.rev!==rev)sync(true);return}
+ if(m.ping){send(c,{pong:true});if(m.rev!==rev)sync(true);return}
  if(m.step&&m.step===c.player.lastStep){send(c,{ackStep:m.step});sync(true);return}
  const {buttons,input,active}=sync();
  if(m.rev!==rev||(active!=='all'&&c.player.seat!==active)||!Number.isInteger(m.index)||!buttons[m.index]||buttons[m.index].disabled){if(m.step)send(c,{ackStep:m.step,rejected:true});sync(true);return}
